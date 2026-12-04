@@ -10,6 +10,7 @@ const Posts = lazy(() => import("../../pages/app/Posts"));
 const Reports = lazy(() => import("../../pages/app/Reports"));
 const SettingsPage = lazy(() => import("../../pages/app/Settings"));
 const Saved = lazy(() => import("../../pages/app/Saved"));
+const DraftMap = lazy(() => import("../../pages/app/DraftMap"));
 
 export const ProtectedRoutes = [
 
@@ -22,6 +23,7 @@ export const ProtectedRoutes = [
     { path: "reports", element: <Reports /> },
     { path: "settings", element: <SettingsPage /> },
     { path: "saved", element: <Saved /> },
+    { path: "draft-map", element: <DraftMap /> },
 
 ];
 

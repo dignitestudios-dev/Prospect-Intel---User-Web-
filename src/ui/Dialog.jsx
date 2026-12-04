@@ -27,6 +27,13 @@ export default function Dialog({
   const titleId = useId();
   const descId = useId();
 
+  // Keep the latest onClose without re-running the focus/scroll-lock effect on every parent render
+  // (an inline onClose would otherwise steal focus back on each keystroke in a form).
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   useEffect(() => {
     if (!open) return undefined;
     const previouslyFocused = document.activeElement;
@@ -40,7 +47,7 @@ export default function Dialog({
     const onKey = (e) => {
       if (e.key === "Escape" && dismissible) {
         e.stopPropagation();
-        onClose?.();
+        onCloseRef.current?.();
       }
       if (e.key === "Tab" && panel) {
         const nodes = [...panel.querySelectorAll(FOCUSABLE)];
@@ -62,7 +69,7 @@ export default function Dialog({
       document.body.style.overflow = prevOverflow;
       previouslyFocused?.focus?.();
     };
-  }, [open, onClose, dismissible]);
+  }, [open, dismissible]);
 
   if (!open) return null;
 

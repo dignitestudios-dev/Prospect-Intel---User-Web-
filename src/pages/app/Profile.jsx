@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Heart,
   LifeBuoy,
+  Mail,
   MapPin,
   MessageSquarePlus,
   Quote,
@@ -24,6 +25,7 @@ import { ProfileSkeleton } from "../../components/global/Skeleton";
 import { useAppDispatch } from "../../lib/store/hook";
 import { logActivity } from "../../lib/store/actions/activityActions";
 import CollegeLogo from "../../ui/CollegeLogo";
+import EmailProfileDialog from "../../components/athletes/EmailProfileDialog";
 import Avatar from "../../ui/Avatar";
 import Button from "../../ui/Button";
 import Dialog from "../../ui/Dialog";
@@ -256,6 +258,7 @@ const Profile = () => {
 
   const [saveLoading, setSaveLoading] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
   const [requestOpen, setRequestOpen] = useState(false);
   const [requestLoading, setRequestLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -447,6 +450,9 @@ const Profile = () => {
                   </Button>
                   <Button variant="secondary" onClick={handleDownloadPDF} loading={pdfLoading}>
                     {!pdfLoading && <FileDown className="h-4 w-4" />} Download PDF
+                  </Button>
+                  <Button variant="secondary" onClick={() => setEmailOpen(true)}>
+                    <Mail className="h-4 w-4" /> Email profile
                   </Button>
               </>
             </div>
@@ -641,6 +647,12 @@ const Profile = () => {
         </aside>
       </div>
      </div>
+      <EmailProfileDialog
+        open={emailOpen}
+        onClose={() => setEmailOpen(false)}
+        athleteDetail={athleteDetail}
+        formatDate={formatDate}
+      />
       {/* request an update */}
       <Dialog
         open={requestOpen}

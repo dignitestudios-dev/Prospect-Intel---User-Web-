@@ -101,8 +101,9 @@ const loadLogo = async () => {
 };
 
 /* =============================== generator =============================== */
-export const generateAthletePDF = async (athleteDetail, formatDate = (d) => String(d)) => {
-  if (!athleteDetail) return;
+/** `save: false` skips the download and just returns `{ blob, filename }` (used for emailing). */
+export const generateAthletePDF = async (athleteDetail, formatDate = (d) => String(d), { save = true } = {}) => {
+  if (!athleteDetail) return null;
 
   const b = athleteDetail.basicInfo || {};
   const a = athleteDetail.athlete || {};
@@ -531,5 +532,7 @@ export const generateAthletePDF = async (athleteDetail, formatDate = (d) => Stri
   }
 
   const fileBase = clean(b.name || "Athlete").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_") || "Athlete";
-  doc.save(`${fileBase}_Profile.pdf`);
+  const filename = `${fileBase}_Profile.pdf`;
+  if (save) doc.save(filename);
+  return { blob: doc.output("blob"), filename };
 };

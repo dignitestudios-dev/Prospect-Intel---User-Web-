@@ -1,0 +1,343 @@
+import { useCallback, useEffect, useState } from "react";
+import { APIProvider } from "@vis.gl/react-google-maps";
+import { AlertTriangle, MapPinOff, SlidersHorizontal } from "lucide-react";
+import FilterBar from "../../components/draftMap/FilterBar";
+import MapCanvas from "../../components/draftMap/MapCanvas";
+import PlayersDialog from "../../components/draftMap/PlayersDialog";
+import PlayersList from "../../components/draftMap/PlayersList";
+import SummaryPanel from "../../components/draftMap/SummaryPanel";
+import useDraftMapFilters from "../../components/draftMap/useDraftMapFilters";
+import {
+  apiMessage,
+  placeName,
+  useDraftMap,
+} from "../../components/draftMap/hooks";
+import { FALLBACK_ATTRIBUTION } from "../../lib/draftMap/constants";
+import Button from "../../ui/Button";
+import EmptyState from "../../ui/EmptyState";
+import Segmented from "../../ui/Segmented";
+import { cn } from "../../ui/cn";
+
+const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+
+const hasWebGL = () => {
+  try {
+    const canvas = document.createElement("canvas");
+    return Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+  } catch {
+    return false;
+  }
+};
+
+function MapNotice({ title, children }) {
+  return (
+    <div className="flex h-full items-center justify-center bg-ink-50/60">
+      <EmptyState icon={AlertTriangle} title={title}>
+        {children}
+      </EmptyState>
+    </div>
+  );
+}
+
+export default function DraftMap() {
+  const state = useDraftMapFilters();
+  const { filters, activeCount } = state;
+  const isList = filters.view === "list";
+
+  const {
+    points,
+    summary,
+    attribution,
+    isLoading,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useDraftMap(filters);
+
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [place, setPlace] = useState(null); // { locationKey, title } for the players drawer
+  const [focus, setFocus] = useState(null); // asks the map to pan to a place
+  const [authFailed, setAuthFailed] = useState(false);
+  const [webgl] = useState(hasWebGL);
+
+  // Google calls this global when the key is rejected (wrong key, referrer not allowed, billing off).
+  useEffect(() => {
+    window.gm_authFailure = () => setAuthFailed(true);
+    return () => {
+      delete window.gm_authFailure;
+    };
+  }, []);
+
+  const openPoint = useCallback((p) => {
+    setPlace({ locationKey: p.locationKey, title: placeName(p) || "Players" });
+  }, []);
+
+  const openSummaryPlace = (h) => {
+    const point = points.find((p) => p.locationKey === h.locationKey);
+    if (point)
+      setFocus({
+        lat: point.coordinates[1],
+        lng: point.coordinates[0],
+        key: Date.now(),
+      });
+    setPlace({
+      locationKey: h.locationKey,
+      title: placeName({ city: h.city, state: h.stateOrProvince }) || "Players",
+    });
+  };
+
+  const noData = !isLoading && !isError && points.length === 0;
+  const sources = attribution?.length ? attribution : FALLBACK_ATTRIBUTION;
+
+  const scope = filters.center
+    ? `Within ${filters.radiusMiles} mi of ${filters.placeLabel || "the selected place"}`
+    : "Whole country";
+
+  return (
+    <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl text-ink">Draft map</h1>
+          <p className="mt-0.5 text-[13px] text-ink-500">
+            See where NFL draft picks come from. Search a place to focus on it,
+            then click any hotspot to see its players.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Segmented
+            label="View"
+            value={filters.view}
+            onChange={state.setView}
+            options={[
+              { value: "map", label: "Map" },
+              { value: "list", label: "List" },
+            ]}
+          />
+          <Button
+            className="lg:hidden"
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            Filters{activeCount > 0 ? ` (${activeCount})` : ""}
+          </Button>
+        </div>
+      </div>
+
+      <APIProvider
+        apiKey={API_KEY || ""}
+        language="en"
+        region="US"
+        onError={() => setAuthFailed(true)}
+      >
+        <div
+          className={cn(
+            "isolate flex flex-col gap-3",
+            isList
+              ? "lg:grid lg:h-[calc(100vh-190px)] lg:min-h-[600px] lg:grid-cols-[380px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]"
+              : "lg:relative lg:block",
+          )}
+        >
+          {/* control panel: filters on top, stats below (floats over the map, sits beside the list) */}
+          <aside
+            aria-label="Map controls"
+            className={cn(
+              "glass-strong relative z-[1000] w-full rounded-2xl p-3.5 lg:flex lg:flex-col lg:overflow-hidden",
+              isList
+                ? "lg:min-h-0"
+                : "lg:absolute lg:inset-y-0 lg:left-0 lg:w-[380px] lg:rounded-none lg:rounded-l-xl",
+            )}
+            aria-busy={isFetching}
+          >
+            {isFetching && (
+              <div
+                className="pointer-events-none absolute inset-x-0 top-0 h-0.5 overflow-hidden"
+                aria-hidden="true"
+              >
+                <div className="h-full w-1/3 animate-[draftbar_1.1s_ease-in-out_infinite] rounded-full bg-signal" />
+              </div>
+            )}
+            <div
+              className={cn(
+                "shrink-0",
+                filtersOpen ? "block" : "hidden lg:block",
+              )}
+            >
+              <FilterBar state={state} showMapStyle={!isList} />
+              <div className="my-3.5 border-t border-ink-900/10" />
+            </div>
+
+            {/* only the stats scroll; the filters stay put so they are always reachable */}
+            <div className="lg:-mr-1.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:pr-1.5">
+              {isError && !summary ? (
+                <EmptyState
+                  icon={AlertTriangle}
+                  title="Couldn't load the map data"
+                  className="py-6"
+                  action={
+                    <Button variant="dark" onClick={() => refetch()}>
+                      Try again
+                    </Button>
+                  }
+                >
+                  {apiMessage(error)}
+                </EmptyState>
+              ) : (
+                <>
+                  {isError && (
+                    <p
+                      className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700"
+                      role="alert"
+                    >
+                      {apiMessage(error)}{" "}
+                      <button
+                        type="button"
+                        onClick={() => refetch()}
+                        className="font-semibold underline"
+                      >
+                        Retry
+                      </button>
+                    </p>
+                  )}
+                  <div
+                    className={
+                      isFetching && !isLoading
+                        ? "opacity-50 transition-opacity"
+                        : "transition-opacity"
+                    }
+                  >
+                    <SummaryPanel
+                      summary={summary}
+                      loading={isLoading}
+                      scope={scope}
+                      onSelectPlace={openSummaryPlace}
+                    />
+                  </div>
+                  <p className="sr-only" aria-live="polite">
+                    {summary
+                      ? `${summary.players} players across ${summary.hometowns} locations`
+                      : ""}
+                  </p>
+                </>
+              )}
+            </div>
+          </aside>
+
+          {isList && (
+            <section
+              aria-label="Players list"
+              className="card no-enter flex min-h-[420px] flex-col overflow-hidden !p-0 lg:min-h-0"
+            >
+              <PlayersList state={state} />
+            </section>
+          )}
+
+          <section
+            aria-label="Map"
+            // Stays mounted while the list is shown, so switching back doesn't reload Google Maps.
+            className={cn(
+              "card no-enter relative isolate h-[62vh] min-h-[420px] overflow-hidden !p-0 lg:h-[calc(100vh-190px)] lg:min-h-[600px]",
+              isList && "!hidden",
+            )}
+          >
+            {!API_KEY ? (
+              <MapNotice title="Map is not configured">
+                Add VITE_GOOGLE_MAPS_API_KEY to the environment and restart the
+                app.
+              </MapNotice>
+            ) : authFailed ? (
+              <MapNotice title="Map couldn't load">
+                Google rejected the map key. Check the key, its allowed websites
+                and that billing is on.
+              </MapNotice>
+            ) : (
+              <>
+                <MapCanvas
+                  points={points}
+                  mode={filters.mode}
+                  center={filters.center}
+                  radiusMiles={filters.radiusMiles}
+                  focus={focus}
+                  loading={isFetching}
+                  onSelect={openPoint}
+                />
+                {!webgl && (
+                  <p
+                    className="glass-strong absolute right-3 top-3 z-10 max-w-xs rounded-lg px-3 py-2 text-xs text-ink-600"
+                    role="status"
+                  >
+                    This browser can&apos;t draw the heat layer. The totals and
+                    lists still work.
+                  </p>
+                )}
+                {noData && (
+                  <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+                    <div className="glass-strong rounded-xl">
+                      <EmptyState
+                        icon={MapPinOff}
+                        title="No players match"
+                        className="py-8"
+                      >
+                        Try a wider range of years, another position, or a
+                        larger radius.
+                      </EmptyState>
+                    </div>
+                  </div>
+                )}
+                {filters.mode === "heatmap" && (
+                  <div className="pointer-events-none absolute bottom-4 right-16 z-10 hidden rounded-xl bg-white/90 px-3 py-2 shadow-sm lg:block">
+                    <p className="text-[11px] font-medium text-ink-600">
+                      Players per place
+                    </p>
+                    <div
+                      className="mt-1 h-2 w-36 rounded-full"
+                      style={{
+                        background:
+                          "linear-gradient(90deg,#60a5fa,#34d399,#fbbf24,#f97316,#dc2626,#991b1b)",
+                      }}
+                    />
+                    <div className="mt-0.5 flex justify-between text-[10px] text-ink-500">
+                      <span>Fewer</span>
+                      <span>More</span>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+
+        <p
+          className={cn(
+            "mt-3 text-xs leading-relaxed text-ink-500",
+            isList && "hidden",
+          )}
+        >
+          Points are city-level, not a player&apos;s exact address. Coordinates:{" "}
+          {sources.map((s, i) => (
+            <span key={s.name}>
+              {i > 0 && " · "}
+              <a
+                href={s.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-ink"
+              >
+                {s.name}
+              </a>{" "}
+              ({s.license})
+            </span>
+          ))}
+          .
+        </p>
+      </APIProvider>
+
+      <PlayersDialog
+        place={place}
+        filters={filters}
+        onClose={() => setPlace(null)}
+      />
+    </div>
+  );
+}

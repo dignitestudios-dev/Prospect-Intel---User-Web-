@@ -50,6 +50,10 @@ export default {
       },
       keyframes: {
         splashSpin: { to: { transform: "rotate(360deg)" } },
+        draftbar: {
+          from: { transform: "translateX(-100%)" },
+          to: { transform: "translateX(400%)" },
+        },
         splashGlow: {
           "0%, 100%": { opacity: "0.45", transform: "scale(1)" },
           "50%": { opacity: "0.95", transform: "scale(1.14)" },

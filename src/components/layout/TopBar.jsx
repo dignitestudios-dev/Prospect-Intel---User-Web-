@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, BellOff, CheckCheck, LogOut, Settings, Star, Compass, User } from "lucide-react";
+import { Bell, BellOff, CheckCheck, LogOut, Settings, Star, Compass, Map, User } from "lucide-react";
 import { Logo } from "../../assets/export";
 import { useAppDispatch, useAuth } from "../../lib/store/hook";
 import { logout } from "../../lib/store/feature/authSlice";
@@ -21,6 +21,7 @@ import { cn } from "../../ui/cn";
 export const NAV_ITEMS = [
   { to: "/app/dashboard", label: "Discover", icon: Compass },
   { to: "/app/saved", label: "Saved", icon: Star },
+  { to: "/app/draft-map", label: "Draft map", icon: Map },
 ];
 
 /** Phone bottom bar. */
