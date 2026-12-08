@@ -200,6 +200,7 @@ const Saved = () => {
           savingId={savingId}
           forceSaved
           emptyState={emptyState}
+          highlight={debouncedSearch}
         />
         {!isLoading && displayData.length > 0 && (
           <Pagination

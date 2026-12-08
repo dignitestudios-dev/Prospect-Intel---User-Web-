@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Loader2, MapPin, Search, X } from "lucide-react";
 import { preloadPlaces, searchPlaces } from "../../lib/draftMap/places";
 import { cn } from "../../ui/cn";
+import Highlight from "../../ui/Highlight";
 
 const MIN_CHARS = 2;
 
@@ -173,7 +174,9 @@ export default function PlaceSearch({ selectedLabel, onSelect, onClear }) {
             >
               <MapPin className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-ink">{it.label}</span>
+                <span className="block truncate text-sm font-medium text-ink">
+                  <Highlight text={it.label} query={text} />
+                </span>
                 <span className="block text-xs text-ink-500">{it.sub}</span>
               </span>
             </li>

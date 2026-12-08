@@ -439,6 +439,7 @@ const DummyHome = () => {
           onToggleSave={(id, wasSaved) => toggleSave(id, { wasSaved })}
           savingId={savingId}
           emptyState={emptyState}
+          highlight={debouncedSearch}
         />
         {!isLoading && athletes.length > 0 && (
           <Pagination

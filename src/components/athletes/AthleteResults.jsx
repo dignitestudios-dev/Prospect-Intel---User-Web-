@@ -4,6 +4,7 @@ import CollegeLogo from "../../ui/CollegeLogo";
 import GradeStamp from "../../ui/GradeStamp";
 import { Checkbox } from "../../ui/Field";
 import { cn } from "../../ui/cn";
+import Highlight, { HighlightProvider } from "../../ui/Highlight";
 import { StatusTags } from "./StatusTag";
 import { TableSkeleton, CardGridSkeleton } from "../global/Skeleton";
 
@@ -54,7 +55,9 @@ function College({ college }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <CollegeLogo src={college.logo} className="h-5 w-5" />
-      <span className="truncate">{college.name}</span>
+      <span className="truncate">
+        <Highlight text={college.name} />
+      </span>
     </span>
   );
 }
@@ -160,7 +163,7 @@ function AthleteTable({
                             }}
                             className="block max-w-full truncate rounded text-left font-semibold text-ink hover:text-signal-700 hover:underline"
                           >
-                            {b.name || "Unnamed athlete"}
+                            {b.name ? <Highlight text={b.name} /> : "Unnamed athlete"}
                           </button>
                           {Array.isArray(b.status) && b.status.length > 0 && (
                             <div className="mt-0.5">
@@ -182,7 +185,7 @@ function AthleteTable({
                     <td className="px-3 py-2 tabular-nums text-ink-700">{b.weight ? `${b.weight} lb` : "—"}</td>
                     <td className="max-w-[190px] px-3 py-2">
                       <p className="truncate text-ink-700" title={b.schoolName}>
-                        {dash(b.schoolName)}
+                        {b.schoolName ? <Highlight text={b.schoolName} /> : "—"}
                       </p>
                       {b.state && <p className="truncate text-xs text-ink-500">{b.state}</p>}
                     </td>
@@ -227,13 +230,17 @@ function AthleteCard({ p, selected, onToggle, onOpen, onToggleSave, savingId, fo
         </div>
         <Avatar src={b.image} name={b.name} size="lg" />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[15px] font-semibold leading-tight text-ink">{b.name || "Unnamed athlete"}</h3>
+          <h3 className="truncate text-[15px] font-semibold leading-tight text-ink">
+            {b.name ? <Highlight text={b.name} /> : "Unnamed athlete"}
+          </h3>
           <p className="mt-0.5 truncate text-xs text-ink-500">
             {[b.position, b.gradYear && `Class of ${b.gradYear}`].filter(Boolean).join(" · ") || "—"}
           </p>
           <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-ink-500">
             <MapPin className="h-3 w-3 shrink-0 text-ink-300" aria-hidden="true" />
-            <span className="truncate">{[b.schoolName, b.state].filter(Boolean).join(", ") || "—"}</span>
+            <span className="truncate">
+              <Highlight text={[b.schoolName, b.state].filter(Boolean).join(", ") || "—"} />
+            </span>
           </p>
         </div>
         <SaveButton
@@ -330,6 +337,7 @@ export default function AthleteResults({
   savingId,
   forceSaved,
   emptyState,
+  highlight = "",
 }) {
   const ids = athletes.map((a) => a._id);
   const allSelected = ids.length > 0 && ids.every((id) => selectedIds.includes(id));
@@ -346,7 +354,7 @@ export default function AthleteResults({
   const shared = { athletes, loading, selectedIds, toggleOne, onOpen, onToggleSave, savingId, forceSaved };
 
   return (
-    <>
+    <HighlightProvider value={highlight}>
       {view === "table" && (
         <AthleteTable
           {...shared}
@@ -360,6 +368,6 @@ export default function AthleteResults({
       )}
       {/* Cards: always on phones; on larger screens when the user picks the card view. */}
       <AthleteCards {...shared} className={view === "table" ? "md:hidden" : ""} />
-    </>
+    </HighlightProvider>
   );
 }

@@ -7,6 +7,7 @@ import Button from "../../ui/Button";
 import CollegeLogo from "../../ui/CollegeLogo";
 import GradeStamp from "../../ui/GradeStamp";
 import { GRADE_FILTER_OPTIONS, parseGrade } from "../../ui/grades";
+import Highlight from "../../ui/Highlight";
 import { cn } from "../../ui/cn";
 
 export const POSITIONS = [
@@ -147,7 +148,9 @@ function SchoolList({ schools, loading, selected, onSelect, search, setSearch })
                   )}
                 >
                   <CollegeLogo src={s.logo} className="h-5 w-5" />
-                  <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    <Highlight text={s.name} query={search} />
+                  </span>
                   {active && <Check className="h-4 w-4 shrink-0" />}
                 </button>
               </li>
