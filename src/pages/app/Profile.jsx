@@ -26,6 +26,7 @@ import { useAppDispatch } from "../../lib/store/hook";
 import { logActivity } from "../../lib/store/actions/activityActions";
 import CollegeLogo from "../../ui/CollegeLogo";
 import EmailProfileDialog from "../../components/athletes/EmailProfileDialog";
+import HometownBackground from "../../components/athletes/HometownBackground";
 import Avatar from "../../ui/Avatar";
 import Button from "../../ui/Button";
 import Dialog from "../../ui/Dialog";
@@ -40,6 +41,7 @@ const show = (v) => (v === undefined || v === null || v === "" ? "Not provided" 
 const REQUEST_IDEAS = ["Updated film", "Latest grades", "Contact information", "Commitment status", "Injury update"];
 
 const SECTIONS = [
+  { id: "hometown", label: "Hometown" },
   { id: "character", label: "Character" },
   { id: "athletic", label: "Athletic" },
   { id: "overview", label: "Strengths & weaknesses" },
@@ -534,6 +536,8 @@ const Profile = () => {
       <div className={cn("mt-5 grid gap-5", "lg:grid-cols-[minmax(0,1fr)_330px]")}>
         {/* main column */}
         <div className="min-w-0 space-y-5">
+          <HometownBackground hometown={b.hometown} state={b.state} position={b.position} />
+
           <section id="character" className="card scroll-mt-36 overflow-hidden">
             <div className="flex items-center justify-between gap-3 border-b border-ink-900/10 px-5 py-3.5 sm:px-6">
               <h2 className="text-sm font-semibold text-ink">Character assessment</h2>
