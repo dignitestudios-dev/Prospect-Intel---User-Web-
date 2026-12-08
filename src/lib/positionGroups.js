@@ -1,17 +1,50 @@
 /**
- * Draft position groups used by the NFL draft APIs (same set as the backend's POSITION_GROUPS).
+ * Draft position groups used by the NFL draft APIs.
+ * `includes` mirrors the backend's POSITION_GROUPS (nfl-draft.constants.js) exactly: picking a group
+ * returns players whose listed draft position is one of these. Keep the two in step.
+ * A few hybrid positions (TE/FB, WR/CB, WR/KR) sit in two groups, as they do on the backend.
  */
 export const POSITION_GROUPS = [
-  { code: "QB", label: "Quarterback" },
-  { code: "RB", label: "Running back" },
-  { code: "WR", label: "Wide receiver" },
-  { code: "TE", label: "Tight end" },
-  { code: "OL", label: "Offensive line" },
-  { code: "DL", label: "Defensive line" },
-  { code: "LB", label: "Linebacker" },
-  { code: "DB", label: "Defensive back" },
-  { code: "ST", label: "Special teams" },
+  { code: "QB", label: "Quarterback", includes: ["QB"] },
+  { code: "RB", label: "Running back", includes: ["RB", "FB", "TE/FB"] },
+  { code: "WR", label: "Wide receiver", includes: ["WR", "WR/CB", "WR/KR"] },
+  { code: "TE", label: "Tight end", includes: ["TE", "TE/FB"] },
+  { code: "OL", label: "Offensive line", includes: ["C", "OG", "OL", "OT"] },
+  { code: "DL", label: "Defensive line", includes: ["DE", "DT", "NT"] },
+  { code: "LB", label: "Linebacker", includes: ["LB"] },
+  { code: "DB", label: "Defensive back", includes: ["CB", "DB", "FS", "S", "SS", "WR/CB"] },
+  { code: "ST", label: "Special teams", includes: ["K", "LS", "P", "WR/KR"] },
 ];
+
+/** Plain names for the raw draft positions inside each group. */
+export const RAW_POSITION_NAMES = {
+  QB: "Quarterback",
+  RB: "Running back",
+  FB: "Fullback",
+  "TE/FB": "Tight end / fullback",
+  WR: "Wide receiver",
+  "WR/CB": "Wide receiver / cornerback",
+  "WR/KR": "Wide receiver / kick returner",
+  TE: "Tight end",
+  C: "Center",
+  OG: "Guard",
+  OL: "Offensive lineman",
+  OT: "Tackle",
+  DE: "Defensive end",
+  DT: "Defensive tackle",
+  NT: "Nose tackle",
+  LB: "Linebacker",
+  CB: "Cornerback",
+  DB: "Defensive back",
+  FS: "Free safety",
+  S: "Safety",
+  SS: "Strong safety",
+  K: "Kicker",
+  LS: "Long snapper",
+  P: "Punter",
+};
+
+export const positionGroup = (code) => POSITION_GROUPS.find((g) => g.code === code);
 
 export const positionLabel = (code) => POSITION_GROUPS.find((g) => g.code === code)?.label || code;
 

@@ -1,4 +1,5 @@
-import { Flame, Layers } from "lucide-react";
+import { useState } from "react";
+import { Flame, Info, Layers } from "lucide-react";
 import {
   MODES,
   POSITIONS,
@@ -8,6 +9,8 @@ import {
   YEAR_MIN,
   YEAR_PRESETS,
 } from "../../lib/draftMap/constants";
+import { RAW_POSITION_NAMES, positionGroup } from "../../lib/positionGroups";
+import Dialog from "../../ui/Dialog";
 import { cn } from "../../ui/cn";
 import PlaceSearch from "./PlaceSearch";
 
@@ -29,6 +32,52 @@ const segCls = (on) =>
     on ? "bg-white text-ink shadow-sm" : "text-ink-600 hover:text-ink",
   );
 
+const groupHint = (code) => {
+  const g = positionGroup(code);
+  return g ? `${g.label}: ${g.includes.map((p) => RAW_POSITION_NAMES[p] || p).join(", ")}` : code;
+};
+
+function PositionGuideDialog({ open, onClose }) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      variant="center"
+      size="lg"
+      title="Position groups"
+      description="Each filter returns players drafted at any of the positions in its group."
+    >
+      <ul className="grid gap-2.5 sm:grid-cols-2">
+        {POSITIONS.map((code) => {
+          const g = positionGroup(code);
+          return (
+            <li key={code} className="rounded-xl border border-ink-900/[0.07] bg-white/70 p-3">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-7 min-w-[2.25rem] items-center justify-center rounded-lg bg-ink px-1.5 text-xs font-semibold text-white">
+                  {code}
+                </span>
+                <span className="text-sm font-semibold text-ink">{g?.label}</span>
+              </div>
+              <ul className="mt-2.5 space-y-1">
+                {g?.includes.map((p) => (
+                  <li key={p} className="flex items-baseline gap-2 text-[13px]">
+                    <span className="w-12 shrink-0 font-semibold text-ink-700">{p}</span>
+                    <span className="min-w-0 text-ink-500">{RAW_POSITION_NAMES[p] || p}</span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-4 rounded-lg bg-signal/[0.07] px-3 py-2.5 text-xs leading-relaxed text-ink-600">
+        Hybrid positions count in both of their groups: <b className="font-semibold text-ink">TE/FB</b> in RB and TE,{" "}
+        <b className="font-semibold text-ink">WR/CB</b> in WR and DB, <b className="font-semibold text-ink">WR/KR</b> in WR and ST.
+      </p>
+    </Dialog>
+  );
+}
+
 function Label({ children, action }) {
   return (
     <p className="mb-1.5 flex items-center text-xs font-medium text-ink-500">
@@ -43,6 +92,7 @@ export default function FilterBar({ state, showMapStyle = true }) {
   const { filters, activeCount, setYears, setPositions, setMode, setRadius, setPlace, reset } = state;
   const { yearFrom, yearTo, positions, mode, center, placeLabel, radiusMiles } = filters;
 
+  const [guideOpen, setGuideOpen] = useState(false);
   const togglePosition = (p) =>
     setPositions(positions.includes(p) ? positions.filter((x) => x !== p) : [...positions, p]);
 
@@ -113,22 +163,42 @@ export default function FilterBar({ state, showMapStyle = true }) {
       <div>
         <Label
           action={
-            positions.length > 0 && (
-              <button type="button" onClick={() => setPositions([])} className="ml-1 text-signal-700 hover:underline">
-                Clear
+            <span className="ml-auto flex items-center gap-3">
+              {positions.length > 0 && (
+                <button type="button" onClick={() => setPositions([])} className="text-signal-700 hover:underline">
+                  Clear
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                title="What's in each position group"
+                aria-label="What's in each position group"
+                className="-m-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-ink-900/5 hover:text-ink"
+              >
+                <Info className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
-            )
+            </span>
           }
         >
           Position
         </Label>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Positions (none selected means all)">
           {POSITIONS.map((p) => (
-            <button key={p} type="button" aria-pressed={positions.includes(p)} onClick={() => togglePosition(p)} className={chipCls(positions.includes(p))}>
+            <button
+              key={p}
+              type="button"
+              title={groupHint(p)}
+              aria-label={groupHint(p)}
+              aria-pressed={positions.includes(p)}
+              onClick={() => togglePosition(p)}
+              className={chipCls(positions.includes(p))}
+            >
               {p}
             </button>
           ))}
         </div>
+        <PositionGuideDialog open={guideOpen} onClose={() => setGuideOpen(false)} />
       </div>
 
       {showMapStyle && (
