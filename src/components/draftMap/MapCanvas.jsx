@@ -210,7 +210,7 @@ export default function MapCanvas({ points, mode, center, radiusMiles, focus, lo
         gestureHandling="greedy"
         mapTypeControl={false}
         streetViewControl={false}
-        fullscreenControl
+        fullscreenControl={false}
         clickableIcons={false}
         styles={MAP_STYLES}
         style={{ width: "100%", height: "100%" }}

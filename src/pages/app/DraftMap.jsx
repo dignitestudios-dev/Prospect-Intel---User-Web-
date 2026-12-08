@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { APIProvider } from "@vis.gl/react-google-maps";
-import { AlertTriangle, MapPinOff, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, MapPinOff, Maximize2, Minimize2, SlidersHorizontal } from "lucide-react";
 import FilterBar from "../../components/draftMap/FilterBar";
 import MapCanvas from "../../components/draftMap/MapCanvas";
 import PlayersDialog from "../../components/draftMap/PlayersDialog";
@@ -60,6 +61,23 @@ export default function DraftMap() {
   const [focus, setFocus] = useState(null); // asks the map to pan to a place
   const [authFailed, setAuthFailed] = useState(false);
   const [webgl] = useState(hasWebGL);
+  // "Expanded": the map workspace fills the whole browser window (app header hidden). Not browser fullscreen.
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => {
+      // Esc first closes an open players dialog; only then leaves the expanded view.
+      if (e.key === "Escape" && !document.querySelector('[role="dialog"]')) setExpanded(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [expanded]);
 
   // Google calls this global when the key is rejected (wrong key, referrer not allowed, billing off).
   useEffect(() => {
@@ -94,15 +112,28 @@ export default function DraftMap() {
     ? `Within ${filters.radiusMiles} mi of ${filters.placeLabel || "the selected place"}`
     : "Whole country";
 
-  return (
-    <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+  const page = (
+    <div
+      className={cn(
+        expanded
+          ? "fixed inset-0 z-[90] flex flex-col gap-2.5 bg-[#eef2f8] p-2.5 sm:p-3"
+          : "mx-auto max-w-[1400px] px-4 py-5 sm:px-6",
+      )}
+    >
+      <div
+        className={cn(
+          "flex flex-wrap justify-between gap-3",
+          expanded ? "shrink-0 items-center" : "mb-4 items-end",
+        )}
+      >
         <div>
-          <h1 className="text-xl text-ink">Draft Map</h1>
-          <p className="mt-0.5 text-[13px] text-ink-500">
-            See where NFL draft picks come from. Search a place to focus on it,
-            then click any hotspot to see its players.
-          </p>
+          <h1 className={cn("text-ink", expanded ? "text-base font-semibold" : "text-xl")}>Draft Map</h1>
+          {!expanded && (
+            <p className="mt-0.5 text-[13px] text-ink-500">
+              See where NFL draft picks come from. Search a place to focus on it,
+              then click any hotspot to see its players.
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Segmented
@@ -122,6 +153,19 @@ export default function DraftMap() {
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
             Filters{activeCount > 0 ? ` (${activeCount})` : ""}
           </Button>
+          <Button
+            variant="secondary"
+            onClick={() => setExpanded((v) => !v)}
+            aria-pressed={expanded}
+            title={expanded ? "Exit full screen (Esc)" : "Full screen"}
+          >
+            {expanded ? (
+              <Minimize2 className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">{expanded ? "Exit full screen" : "Full screen"}</span>
+          </Button>
         </div>
       </div>
 
@@ -134,8 +178,12 @@ export default function DraftMap() {
         <div
           className={cn(
             "isolate flex flex-col gap-3",
+            expanded && "min-h-0 flex-1",
             isList
-              ? "lg:grid lg:h-[calc(100vh-190px)] lg:min-h-[600px] lg:grid-cols-[380px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]"
+              ? cn(
+                  "lg:grid lg:grid-cols-[380px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]",
+                  expanded ? "lg:h-full" : "lg:h-[calc(100vh-190px)] lg:min-h-[600px]",
+                )
               : "lg:relative lg:block",
           )}
         >
@@ -144,6 +192,7 @@ export default function DraftMap() {
             aria-label="Map controls"
             className={cn(
               "glass-strong relative z-[1000] w-full rounded-2xl p-3.5 lg:flex lg:flex-col lg:overflow-hidden",
+              expanded && "max-h-[45vh] shrink-0 overflow-y-auto lg:max-h-none",
               isList
                 ? "lg:min-h-0"
                 : "lg:absolute lg:inset-y-0 lg:left-0 lg:w-[380px] lg:rounded-none lg:rounded-l-xl",
@@ -227,7 +276,10 @@ export default function DraftMap() {
           {isList && (
             <section
               aria-label="Players list"
-              className="card no-enter flex min-h-[420px] flex-col overflow-hidden !p-0 lg:min-h-0"
+              className={cn(
+                "card no-enter flex flex-col overflow-hidden !p-0 lg:min-h-0",
+                expanded ? "min-h-0 flex-1" : "min-h-[420px]",
+              )}
             >
               <PlayersList state={state} />
             </section>
@@ -237,7 +289,10 @@ export default function DraftMap() {
             aria-label="Map"
             // Stays mounted while the list is shown, so switching back doesn't reload Google Maps.
             className={cn(
-              "card no-enter relative isolate h-[62vh] min-h-[420px] overflow-hidden !p-0 lg:h-[calc(100vh-190px)] lg:min-h-[600px]",
+              "card no-enter relative isolate overflow-hidden !p-0",
+              expanded
+                ? "min-h-[280px] flex-1 lg:h-full lg:min-h-0"
+                : "h-[62vh] min-h-[420px] lg:h-[calc(100vh-190px)] lg:min-h-[600px]",
               isList && "!hidden",
             )}
           >
@@ -310,7 +365,8 @@ export default function DraftMap() {
 
         <p
           className={cn(
-            "mt-3 text-xs leading-relaxed text-ink-500",
+            "text-xs leading-relaxed text-ink-500",
+            expanded ? "shrink-0 truncate text-[11px]" : "mt-3",
             isList && "hidden",
           )}
         >
@@ -340,4 +396,8 @@ export default function DraftMap() {
       />
     </div>
   );
+
+  // A transformed ancestor (the page-enter animation) would trap a fixed element inside the page,
+  // so the expanded view is moved to <body> where it can cover the whole window.
+  return expanded ? createPortal(page, document.body) : page;
 }
