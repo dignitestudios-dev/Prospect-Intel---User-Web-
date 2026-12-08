@@ -98,7 +98,7 @@ export default function DraftMap() {
     <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl text-ink">Draft map</h1>
+          <h1 className="text-xl text-ink">Draft Map</h1>
           <p className="mt-0.5 text-[13px] text-ink-500">
             See where NFL draft picks come from. Search a place to focus on it,
             then click any hotspot to see its players.
