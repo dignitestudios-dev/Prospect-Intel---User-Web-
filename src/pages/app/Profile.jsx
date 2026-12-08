@@ -329,11 +329,21 @@ const Profile = () => {
   };
 
   const handleRequestUpdate = async () => {
+    if (requestLoading) return;
+    const description = message.trim();
+    if (!description) {
+      setMessageError("Tell the team what you'd like updated.");
+      return;
+    }
+    if (description.length < 5) {
+      setMessageError("Add a little more detail so the team knows what to look for.");
+      return;
+    }
     setRequestLoading(true);
     try {
       const response = await axiosinstance.post("/user/athlete/request", {
         athleteId: id,
-        description: message,
+        description,
       });
       if (response?.status === 200) {
         SuccessToast(response?.data?.message || "Update request sent to the Prospect Intel team");
@@ -442,9 +452,6 @@ const Profile = () => {
             </div>
 
             <div className="flex flex-wrap gap-2 border-t border-ink-900/10 pt-4">
-              <Button variant="primary" onClick={openRequest}>
-                <MessageSquarePlus className="h-4 w-4" /> Request update
-              </Button>
               <>
                   <Button variant="secondary" onClick={handleSave} loading={saveLoading} aria-pressed={saved}>
                     {!saveLoading && <Heart className={cn("h-4 w-4", saved && "fill-red-600 text-red-600")} />}
