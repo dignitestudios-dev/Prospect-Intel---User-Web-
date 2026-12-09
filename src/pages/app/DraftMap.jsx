@@ -59,7 +59,9 @@ export default function DraftMap() {
   } = useDraftMap(filters);
 
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [place, setPlace] = useState(null); // { locationKey, title } for the players drawer
+  // Filters start open; the heading folds them away to give the stats more room.
+  const [filtersFolded, setFiltersFolded] = useState(false);
+  const [place, setPlace] = useState(null); // { locationKey, title } for the players dialog
   const [focus, setFocus] = useState(null); // asks the map to pan to a place
   const [authFailed, setAuthFailed] = useState(false);
   const [webgl] = useState(hasWebGL);
@@ -139,7 +141,7 @@ export default function DraftMap() {
         )}
       >
         <div>
-          <h1 className={cn("text-ink", expanded ? "text-base font-semibold" : "text-xl")}>Draft Map</h1>
+          <h1 className={cn("text-ink", expanded ? "text-base font-semibold" : "text-xl")}>Map</h1>
           {!expanded && (
             <p className="mt-0.5 text-[13px] text-ink-500">
               See where NFL draft picks come from. Search a place to focus on it,
@@ -200,7 +202,7 @@ export default function DraftMap() {
           <aside
             aria-label="Map controls"
             className={cn(
-              "glass-strong relative z-[1000] w-full rounded-2xl p-3.5 lg:flex lg:flex-col lg:overflow-hidden",
+              "glass-strong relative z-[1000] w-full rounded-2xl p-3.5 lg:flex lg:flex-col lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]",
               expanded && "max-h-[45vh] shrink-0 overflow-y-auto lg:max-h-none",
               "lg:min-h-0",
             )}
@@ -220,12 +222,17 @@ export default function DraftMap() {
                 filtersOpen ? "block" : "hidden lg:block",
               )}
             >
-              <FilterBar state={state} showMapStyle={!isList} />
+              <FilterBar
+                state={state}
+                showMapStyle={!isList}
+                collapsed={filtersFolded}
+                onToggleCollapsed={() => setFiltersFolded((v) => !v)}
+              />
               <div className="my-3.5 border-t border-ink-900/10" />
             </div>
 
-            {/* only the stats scroll; the filters stay put so they are always reachable */}
-            <div className="lg:-mr-1.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:pr-1.5">
+            {/* one scroll for the whole panel (the aside); fold the filters to see more stats at once */}
+            <div className="lg:shrink-0">
               {isError && !summary ? (
                 <EmptyState
                   icon={AlertTriangle}

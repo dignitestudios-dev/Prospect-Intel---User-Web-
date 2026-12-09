@@ -21,7 +21,7 @@ import { cn } from "../../ui/cn";
 export const NAV_ITEMS = [
   { to: "/app/dashboard", label: "Discover", icon: Compass },
   { to: "/app/saved", label: "Saved", icon: Star },
-  { to: "/app/draft-map", label: "Draft Map", icon: Map },
+  { to: "/app/draft-map", label: "Map", icon: Map },
 ];
 
 /** Phone bottom bar. */

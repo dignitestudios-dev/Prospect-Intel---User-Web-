@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Flame, Info, Layers } from "lucide-react";
+import { ChevronDown, Flame, Info, Layers, RotateCcw } from "lucide-react";
 import {
   MODES,
   POSITIONS,
@@ -88,7 +88,7 @@ function Label({ children, action }) {
 }
 
 /** Controls stacked inside the floating side panel (same pattern as the V2 talent map). */
-export default function FilterBar({ state, showMapStyle = true }) {
+export default function FilterBar({ state, showMapStyle = true, collapsed = false, onToggleCollapsed }) {
   const { filters, activeCount, setYears, setPositions, setMode, setRadius, setPlace, reset } = state;
   const { yearFrom, yearTo, positions, mode, center, placeLabel, radiusMiles } = filters;
 
@@ -102,6 +102,37 @@ export default function FilterBar({ state, showMapStyle = true }) {
 
   return (
     <div className="space-y-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          disabled={!onToggleCollapsed}
+          aria-expanded={!collapsed}
+          aria-controls="map-filters"
+          title={collapsed ? "Show filters" : "Hide filters"}
+          className="-ml-1.5 flex items-center gap-2 rounded-lg px-1.5 py-1 text-sm font-semibold text-ink transition-colors enabled:hover:bg-ink-900/5"
+        >
+          Filters
+          {activeCount > 0 && (
+            <span className="rounded-full bg-signal/15 px-1.5 py-px text-xs font-semibold text-signal-700">{activeCount}</span>
+          )}
+          {onToggleCollapsed && (
+            <ChevronDown className={cn("h-4 w-4 text-ink-400 transition-transform", collapsed && "-rotate-90")} aria-hidden="true" />
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={reset}
+          disabled={activeCount === 0}
+          title="Clear all filters and start over"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-[13px] font-medium text-ink shadow-card transition-colors hover:border-signal hover:text-signal-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-ink-200 disabled:hover:text-ink"
+        >
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          Reset filters
+        </button>
+      </div>
+
+      <div id="map-filters" className={cn("space-y-3.5", collapsed && "hidden")}>
       <PlaceSearch
         selectedLabel={center ? placeLabel : ""}
         onSelect={setPlace}
@@ -215,15 +246,11 @@ export default function FilterBar({ state, showMapStyle = true }) {
         </div>
       )}
 
-      {activeCount > 0 && (
-        <button type="button" onClick={reset} className="text-xs font-medium text-signal-700 hover:underline">
-          Reset all filters
-        </button>
-      )}
 
       <p className="sr-only" aria-live="polite">
         Showing {yearFrom === YEAR_MIN && yearTo === YEAR_MAX ? "all years" : `${yearFrom} to ${yearTo}`}
       </p>
+      </div>
     </div>
   );
 }
