@@ -49,6 +49,24 @@ export default {
         pop: "0 12px 32px -8px rgba(15,23,42,0.22), 0 2px 8px rgba(15,23,42,0.08)",
       },
       keyframes: {
+        radar: { to: { transform: "rotate(360deg)" } },
+        blip: {
+          "0%, 100%": { opacity: "0", transform: "translate(-50%, -50%) scale(0.4)" },
+          "15%": { opacity: "1", transform: "translate(-50%, -50%) scale(1.5)" },
+          "55%": { opacity: "0.35", transform: "translate(-50%, -50%) scale(1)" },
+        },
+        ripple: {
+          "0%": { transform: "scale(0.45)", opacity: "0.65" },
+          "100%": { transform: "scale(1.9)", opacity: "0" },
+        },
+        shimmer: {
+          from: { transform: "translateX(0)" },
+          to: { transform: "translateX(400%)" },
+        },
+        "loader-in": {
+          from: { opacity: "0", transform: "translateY(6px) scale(0.97)" },
+          to: { opacity: "1", transform: "translateY(0) scale(1)" },
+        },
         splashSpin: { to: { transform: "rotate(360deg)" } },
         draftbar: {
           from: { transform: "translateX(-100%)" },
@@ -97,6 +115,11 @@ export default {
         "splash-bar": "splashBar 1.5s ease-in-out infinite",
         "fade-in": "fade-in 120ms ease-out",
         "rise-in": "rise-in 140ms ease-out",
+        radar: "radar 1.7s linear infinite",
+        blip: "blip 1.9s ease-in-out infinite",
+        ripple: "ripple 2.1s ease-out infinite",
+        shimmer: "shimmer 1.9s ease-in-out infinite",
+        "loader-in": "loader-in 260ms ease-out 200ms both",
         "tab-in": "rise-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both",
         "slide-in-right": "slide-in-right 200ms ease-out",
         "slide-up": "slide-up 200ms ease-out",

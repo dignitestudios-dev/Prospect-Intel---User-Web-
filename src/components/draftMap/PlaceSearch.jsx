@@ -4,7 +4,7 @@ import { preloadPlaces, searchPlaces } from "../../lib/draftMap/places";
 import { cn } from "../../ui/cn";
 import Highlight from "../../ui/Highlight";
 
-const MIN_CHARS = 2;
+const MIN_CHARS = 1;
 
 /**
  * City / state search over data bundled with the app (hometowns with saved coordinates,
@@ -64,10 +64,19 @@ export default function PlaceSearch({ selectedLabel, onSelect, onClear }) {
     onSelect({ lat: item.lat, lng: item.lng, label: item.label, radius: item.radius });
   };
 
+  // Only keyboard moves scroll the list; hovering with the mouse must not make it jump.
+  const scrollToActive = useRef(false);
+  useEffect(() => {
+    if (!scrollToActive.current || !open) return;
+    scrollToActive.current = false;
+    document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [active, open, listId]);
+
   const step = (dir) => {
     const enabled = items.map((it, i) => (it.disabled ? -1 : i)).filter((i) => i >= 0);
     if (!enabled.length) return;
     const at = enabled.indexOf(active);
+    scrollToActive.current = true;
     setActive(enabled[(at + dir + enabled.length) % enabled.length]);
   };
 

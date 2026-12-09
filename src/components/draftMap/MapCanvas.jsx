@@ -5,6 +5,7 @@ import { HeatmapLayer } from "@deck.gl/aggregation-layers";
 import { ScatterplotLayer } from "@deck.gl/layers";
 import { MILES_TO_METERS, US_CENTER, US_ZOOM } from "../../lib/draftMap/constants";
 import { placeName } from "./hooks";
+import MapLoader from "./MapLoader";
 
 // Keep the base map quiet so the data is what you read.
 // Light grey base (same look as the V2 map) so the colours carry all the meaning.
@@ -70,13 +71,8 @@ function DeckOverlay({ layers }) {
 }
 
 const US_BOUNDS = { north: 49.5, south: 24.5, west: -125, east: -66.5 };
-// On wide screens the floating panel covers the left 340px, so keep data clear of it.
-const cameraPadding = () => ({
-  top: 40,
-  right: 40,
-  bottom: 40,
-  left: window.matchMedia("(min-width: 1024px)").matches ? 420 : 40,
-});
+// The controls sit beside the map (not over it), so the map area is all visible: even padding.
+const cameraPadding = () => ({ top: 40, right: 40, bottom: 40, left: 40 });
 
 /** Moves the camera when the place changes or the user picks a place from the summary. */
 function CameraController({ center, radiusMiles, focus }) {
@@ -113,12 +109,16 @@ function CameraController({ center, radiusMiles, focus }) {
   return null;
 }
 
-export default function MapCanvas({ points, mode, center, radiusMiles, focus, loading, onSelect }) {
+export default function MapCanvas({ points, mode, center, radiusMiles, focus, loading, initialLoad = false, onSelect, onPickArea }) {
   const [hover, setHover] = useState(null);
   const onSelectRef = useRef(onSelect);
   useEffect(() => {
     onSelectRef.current = onSelect;
   }, [onSelect]);
+  const onPickAreaRef = useRef(onPickArea);
+  useEffect(() => {
+    onPickAreaRef.current = onPickArea;
+  }, [onPickArea]);
 
   const layers = useMemo(() => {
     const handlers = {
@@ -212,6 +212,12 @@ export default function MapCanvas({ points, mode, center, radiusMiles, focus, lo
         streetViewControl={false}
         fullscreenControl={false}
         clickableIcons={false}
+        // Double-click drops a pin and explores that area (zoom stays on scroll / +/-).
+        disableDoubleClickZoom
+        onDblclick={(e) => {
+          const ll = e.detail?.latLng;
+          if (ll) onPickAreaRef.current?.({ lat: ll.lat, lng: ll.lng });
+        }}
         styles={MAP_STYLES}
         style={{ width: "100%", height: "100%" }}
       >
@@ -232,17 +238,7 @@ export default function MapCanvas({ points, mode, center, radiusMiles, focus, lo
         </div>
       )}
 
-      {loading && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-start justify-center bg-white/35 pt-4 backdrop-blur-[1px]">
-          <span
-            role="status"
-            className="glass-strong inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-ink-700 shadow-lift"
-          >
-            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-signal border-t-transparent" />
-            Applying filters…
-          </span>
-        </div>
-      )}
+      {loading && <MapLoader first={initialLoad} />}
     </div>
   );
 }

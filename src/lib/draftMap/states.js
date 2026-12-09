@@ -57,6 +57,6 @@ export const US_STATES = [
 /** States whose name starts with the text, or whose code equals it ("tx"). */
 export const matchStates = (text) => {
   const t = text.trim().toLowerCase();
-  if (t.length < 2) return [];
+  if (!t) return [];
   return US_STATES.filter((s) => s.name.toLowerCase().startsWith(t) || s.code.toLowerCase() === t);
 };

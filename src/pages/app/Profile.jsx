@@ -469,21 +469,6 @@ const Profile = () => {
         </div>
 
         <dl className={cn("grid grid-cols-2 divide-ink-900/10 border-t border-ink-900/10 bg-white/35 sm:grid-cols-3", "lg:grid-cols-6 lg:divide-x")}>
-          <FactTile icon={Ruler} label="Height">
-            {show(b.height)}
-          </FactTile>
-          <FactTile icon={Weight} label="Weight">
-            {b.weight ? `${b.weight} lb` : "Not provided"}
-          </FactTile>
-          <FactTile icon={BookOpen} label="GPA">
-            {show(b.gpa)}
-          </FactTile>
-          <FactTile icon={CalendarDays} label="Class">
-            {show(b.gradYear)}
-          </FactTile>
-          <FactTile icon={MapPin} label="State">
-            {show(b.state)}
-          </FactTile>
           <div className="flex min-w-0 items-center gap-3 px-4 py-3.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-signal/10 text-signal-700">
               {b.committedCollege?.logo ? (
@@ -493,10 +478,27 @@ const Profile = () => {
               )}
             </span>
             <div className="min-w-0">
-              <dt className="text-xs text-ink-500">Committed</dt>
-              <dd className="truncate text-sm font-semibold text-ink">{b.committedCollege?.name || "None yet"}</dd>
+              <dt className="text-xs text-ink-500">Committed College</dt>
+              <dd className="truncate text-sm font-semibold text-ink" title={b.committedCollege?.name || undefined}>
+                {b.committedCollege?.name || "None yet"}
+              </dd>
             </div>
           </div>
+          <FactTile icon={CalendarDays} label="Class">
+            {show(b.gradYear)}
+          </FactTile>
+          <FactTile icon={Ruler} label="Height">
+            {show(b.height)}
+          </FactTile>
+          <FactTile icon={Weight} label="Weight">
+            {b.weight ? `${b.weight} lb` : "Not provided"}
+          </FactTile>
+          <FactTile icon={BookOpen} label="GPA">
+            {show(b.gpa)}
+          </FactTile>
+          <FactTile icon={MapPin} label="State">
+            {show(b.state)}
+          </FactTile>
         </dl>
       </header>
 

@@ -35,9 +35,10 @@ export const preloadPlaces = () => {
 /** States first, then cities whose name starts with (or contains) the text, most draft picks first. */
 export async function searchPlaces(text) {
   const q = text.trim().toLowerCase();
-  if (q.length < 2) return [];
+  if (!q) return [];
+  const oneLetter = q.length === 1; // keep a single letter tidy: prefix matches only, fewer states
 
-  const states = matchStates(q).map((s) => ({
+  const states = matchStates(q).slice(0, oneLetter ? 3 : undefined).map((s) => ({
     id: `state-${s.code}`,
     label: s.name,
     sub: "State · searches around its centre",
@@ -51,7 +52,7 @@ export async function searchPlaces(text) {
   const contains = [];
   for (const p of places) {
     if (p.cityKey.startsWith(q) || p.key.startsWith(q)) starts.push(p);
-    else if (p.key.includes(q)) contains.push(p);
+    else if (!oneLetter && p.key.includes(q)) contains.push(p);
     if (starts.length >= MAX_RESULTS) break; // list is already sorted by picks
   }
 

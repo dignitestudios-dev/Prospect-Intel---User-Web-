@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { APIProvider } from "@vis.gl/react-google-maps";
-import { AlertTriangle, MapPinOff, Maximize2, Minimize2, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, MapPin, MapPinOff, Maximize2, Minimize2, SlidersHorizontal } from "lucide-react";
 import FilterBar from "../../components/draftMap/FilterBar";
 import MapCanvas from "../../components/draftMap/MapCanvas";
 import PlayersDialog from "../../components/draftMap/PlayersDialog";
@@ -20,6 +20,8 @@ import Segmented from "../../ui/Segmented";
 import { cn } from "../../ui/cn";
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+// Label prefix for an area picked by double-clicking the map.
+const PIN_PREFIX = "Dropped pin";
 
 const hasWebGL = () => {
   try {
@@ -90,6 +92,16 @@ export default function DraftMap() {
   const openPoint = useCallback((p) => {
     setPlace({ locationKey: p.locationKey, title: placeName(p) || "Players" });
   }, []);
+
+  // Double-click on the map: centre the existing place filter on that spot (the API already takes any lat/lng).
+  const pickArea = useCallback(
+    ({ lat, lng }) => {
+      const ns = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"}`;
+      const ew = `${Math.abs(lng).toFixed(2)}°${lng >= 0 ? "E" : "W"}`;
+      state.setPlace({ lat, lng, label: `${PIN_PREFIX} · ${ns}, ${ew}` });
+    },
+    [state],
+  );
 
   const openSummaryPlace = (h) => {
     const point = points.find((p) => p.locationKey === h.locationKey);
@@ -179,23 +191,18 @@ export default function DraftMap() {
           className={cn(
             "isolate flex flex-col gap-3",
             expanded && "min-h-0 flex-1",
-            isList
-              ? cn(
-                  "lg:grid lg:grid-cols-[380px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]",
-                  expanded ? "lg:h-full" : "lg:h-[calc(100vh-190px)] lg:min-h-[600px]",
-                )
-              : "lg:relative lg:block",
+            // Controls and map/list are two separate columns, so the map's centre is the visible centre.
+            "lg:grid lg:grid-cols-[380px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]",
+            expanded ? "lg:h-full" : "lg:h-[calc(100vh-190px)] lg:min-h-[600px]",
           )}
         >
-          {/* control panel: filters on top, stats below (floats over the map, sits beside the list) */}
+          {/* control panel: filters on top, stats below (sits beside the map or the list) */}
           <aside
             aria-label="Map controls"
             className={cn(
               "glass-strong relative z-[1000] w-full rounded-2xl p-3.5 lg:flex lg:flex-col lg:overflow-hidden",
               expanded && "max-h-[45vh] shrink-0 overflow-y-auto lg:max-h-none",
-              isList
-                ? "lg:min-h-0"
-                : "lg:absolute lg:inset-y-0 lg:left-0 lg:w-[380px] lg:rounded-none lg:rounded-l-xl",
+              "lg:min-h-0",
             )}
             aria-busy={isFetching}
           >
@@ -292,7 +299,7 @@ export default function DraftMap() {
               "card no-enter relative isolate overflow-hidden !p-0",
               expanded
                 ? "min-h-[280px] flex-1 lg:h-full lg:min-h-0"
-                : "h-[62vh] min-h-[420px] lg:h-[calc(100vh-190px)] lg:min-h-[600px]",
+                : "h-[62vh] min-h-[420px] lg:h-full lg:min-h-0",
               isList && "!hidden",
             )}
           >
@@ -315,7 +322,9 @@ export default function DraftMap() {
                   radiusMiles={filters.radiusMiles}
                   focus={focus}
                   loading={isFetching}
+                  initialLoad={isLoading}
                   onSelect={openPoint}
+                  onPickArea={pickArea}
                 />
                 {!webgl && (
                   <p
@@ -339,6 +348,34 @@ export default function DraftMap() {
                       </EmptyState>
                     </div>
                   </div>
+                )}
+                {filters.center && filters.placeLabel.startsWith(PIN_PREFIX) && (
+                  <div className="glass-strong absolute bottom-4 left-4 z-10 flex max-w-[calc(100%-2rem)] animate-rise-in flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-3.5 py-2.5 shadow-lift">
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
+                        <MapPin className="h-3.5 w-3.5 text-signal-700" aria-hidden="true" />
+                        {filters.placeLabel.replace(`${PIN_PREFIX} · `, "")}
+                      </p>
+                      <p className="mt-0.5 text-xs text-ink-500">
+                        {isFetching || summary?.players === undefined
+                          ? "Counting players…"
+                          : `${summary.players.toLocaleString()} ${summary.players === 1 ? "player" : "players"} within ${filters.radiusMiles} mi`}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Button size="sm" variant="dark" onClick={() => state.setView("list")}>
+                        View players
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => state.setPlace(null)}>
+                        Clear
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {!filters.center && !isFetching && (
+                  <p className="pointer-events-none absolute bottom-4 left-4 z-10 hidden rounded-lg bg-white/85 px-2.5 py-1.5 text-[11px] text-ink-500 shadow-sm lg:block">
+                    Tip: double-click the map to explore players around that spot
+                  </p>
                 )}
                 {filters.mode === "heatmap" && (
                   <div className="pointer-events-none absolute bottom-4 right-16 z-10 hidden rounded-xl bg-white/90 px-3 py-2 shadow-sm lg:block">
