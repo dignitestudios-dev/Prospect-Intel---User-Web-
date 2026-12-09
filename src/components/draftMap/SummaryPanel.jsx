@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { LocateFixed } from "lucide-react";
+import { findState } from "../../lib/draftMap/states";
+import { cn } from "../../ui/cn";
 import { placeName } from "./hooks";
 
 const fmt = (n) => (Number(n) || 0).toLocaleString();
@@ -15,11 +18,15 @@ function SummarySkeleton() {
 }
 
 /** Totals, top states and biggest places: all from the same response that drew the map. */
-export default function SummaryPanel({ summary, loading, scope, onSelectPlace }) {
+export default function SummaryPanel({ summary, loading, scope, activePlace, onSelectPlace, onSelectState }) {
+  // Picking a state re-centres the map, and the API then ranks states for that new circle. Keep the row
+  // the user clicked from, so they can hop between its states, until the area changes some other way.
+  const [kept, setKept] = useState(null);
   if (loading && !summary) return <SummarySkeleton />;
   if (!summary) return null;
 
-  const topStates = summary.topStates || [];
+  const keptValid = kept && kept.some((s) => findState(s.state)?.name === activePlace);
+  const topStates = keptValid ? kept : summary.topStates || [];
   const biggest = summary.biggestHometowns || [];
 
   return (
@@ -44,11 +51,32 @@ export default function SummaryPanel({ summary, loading, scope, onSelectPlace })
         <>
           <p className="mb-1.5 mt-4 text-xs font-medium text-ink-500">Top states</p>
           <div className="flex flex-wrap gap-1.5">
-            {topStates.map((s) => (
-              <span key={s.state} className="rounded-full bg-white/80 px-2.5 py-1 text-xs text-ink-700 ring-1 ring-inset ring-ink-300/50">
-                {s.state} <strong className="tabular-nums">{fmt(s.count)}</strong>
-              </span>
-            ))}
+            {topStates.map((s) => {
+              const info = findState(s.state);
+              // The pill that matches the area currently shown is marked as the active one.
+              const active = Boolean(info) && activePlace === info.name;
+              return (
+                <button
+                  key={s.state}
+                  type="button"
+                  disabled={!info}
+                  aria-pressed={active}
+                  onClick={() => {
+                    setKept(topStates);
+                    onSelectState?.(info);
+                  }}
+                  title={info ? `Focus the map on ${info.name}` : undefined}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-xs ring-1 ring-inset transition-colors enabled:cursor-pointer",
+                    active
+                      ? "bg-ink text-white ring-ink"
+                      : "bg-white/80 text-ink-700 ring-ink-300/50 enabled:hover:bg-white enabled:hover:ring-signal enabled:hover:text-signal-700",
+                  )}
+                >
+                  {s.state} <strong className="tabular-nums">{fmt(s.count)}</strong>
+                </button>
+              );
+            })}
           </div>
         </>
       )}

@@ -13,7 +13,7 @@ import {
   placeName,
   useDraftMap,
 } from "../../components/draftMap/hooks";
-import { FALLBACK_ATTRIBUTION } from "../../lib/draftMap/constants";
+import { FALLBACK_ATTRIBUTION, RADII } from "../../lib/draftMap/constants";
 import Button from "../../ui/Button";
 import EmptyState from "../../ui/EmptyState";
 import Segmented from "../../ui/Segmented";
@@ -101,6 +101,14 @@ export default function DraftMap() {
       const ns = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"}`;
       const ew = `${Math.abs(lng).toFixed(2)}°${lng >= 0 ? "E" : "W"}`;
       state.setPlace({ lat, lng, label: `${PIN_PREFIX} · ${ns}, ${ew}` });
+    },
+    [state],
+  );
+
+  // A state pill does what searching for that state does: centre on it with the widest radius the API allows.
+  const pickState = useCallback(
+    (st) => {
+      if (st) state.setPlace({ lat: st.lat, lng: st.lng, label: st.name, radius: Math.max(...RADII) });
     },
     [state],
   );
@@ -275,6 +283,8 @@ export default function DraftMap() {
                       loading={isLoading}
                       scope={scope}
                       onSelectPlace={openSummaryPlace}
+                      onSelectState={pickState}
+                      activePlace={filters.center ? filters.placeLabel : ""}
                     />
                   </div>
                   <p className="sr-only" aria-live="polite">

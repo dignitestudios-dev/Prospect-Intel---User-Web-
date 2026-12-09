@@ -38,81 +38,144 @@ const optionBtn = (active, padded = true) =>
 
 /* ------------------------------ Filter pieces ------------------------------ */
 
+/** Add the value when it is missing, remove it when it is already there. */
+const toggleIn = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+
+/** "QB", "QB, WR", "QB +2": what a filter button shows once several values are picked. */
+const summarize = (labels) => (labels.length <= 2 ? labels.join(", ") : `${labels[0]} +${labels.length - 1}`);
+
+/** Shown above a multi-select once something is picked. */
+function PickedRow({ count, onClear }) {
+  if (!count) return null;
+  return (
+    <div className="mb-2 flex items-center justify-between text-xs text-ink-500">
+      <span>{count} selected</span>
+      <button type="button" onClick={onClear} className="font-medium text-signal-700 hover:underline">
+        Clear
+      </button>
+    </div>
+  );
+}
+
 function PositionGrid({ value, onChange }) {
   return (
-    <div className="grid grid-cols-[repeat(5,minmax(0,1fr))] gap-1.5">
-      {POSITIONS.map((p) => (
-        <button
-          key={p.value}
-          type="button"
-          title={p.value}
-          aria-label={p.value}
-          aria-pressed={value === p.value}
-          onClick={() => onChange(value === p.value ? "" : p.value)}
-          className={optionBtn(value === p.value, false)}
-        >
-          {p.label}
-        </button>
-      ))}
+    <div>
+      <PickedRow count={value.length} onClear={() => onChange([])} />
+      <div className="grid grid-cols-[repeat(5,minmax(0,1fr))] gap-1.5">
+        {POSITIONS.map((p) => {
+          const on = value.includes(p.value);
+          return (
+            <button
+              key={p.value}
+              type="button"
+              title={p.value}
+              aria-label={p.value}
+              aria-pressed={on}
+              onClick={() => onChange(toggleIn(value, p.value))}
+              className={optionBtn(on, false)}
+            >
+              {p.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 function YearGrid({ value, onChange }) {
   return (
-    <div className="grid grid-cols-3 gap-1.5">
-      {GRAD_YEARS.map((y) => (
-        <button
-          key={y}
-          type="button"
-          onClick={() => onChange(value === y ? "" : y)}
-          aria-pressed={value === y}
-          className={cn(optionBtn(value === y, false), "tabular-nums")}
-        >
-          {y}
-        </button>
-      ))}
+    <div>
+      <PickedRow count={value.length} onClear={() => onChange([])} />
+      <div className="grid grid-cols-3 gap-1.5">
+        {GRAD_YEARS.map((y) => {
+          const on = value.includes(y);
+          return (
+            <button
+              key={y}
+              type="button"
+              onClick={() => onChange(toggleIn(value, y))}
+              aria-pressed={on}
+              className={cn(optionBtn(on, false), "tabular-nums")}
+            >
+              {y}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 function GradeGrid({ value, onChange }) {
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Character grade">
-      {GRADE_FILTER_OPTIONS.map((g) => {
-        const active = value === g;
-        const meta = parseGrade(g);
-        return (
-          <button
-            key={g}
-            type="button"
-            onClick={() => onChange(active ? "" : g)}
-            aria-pressed={active}
-            aria-label={g === "N/A" ? "Not graded" : `${g}, ${meta.name}`}
-            title={g === "N/A" ? "Not graded" : meta.name}
-            className={cn(
-              "rounded-lg p-1 transition-colors",
-              active ? "bg-signal/10 ring-1 ring-signal" : "hover:bg-ink-900/5",
-            )}
-          >
-            {g === "N/A" ? (
-              <span className="inline-flex h-7 min-w-8 items-center justify-center rounded-md bg-ink-100 px-2 text-[13px] font-semibold text-ink-500 ring-1 ring-inset ring-ink-300/60">
-                N/A
-              </span>
-            ) : (
-              <GradeStamp grade={g} size="md" className="min-w-9" />
-            )}
-          </button>
-        );
-      })}
+    <div>
+      <PickedRow count={value.length} onClear={() => onChange([])} />
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Character grade">
+        {GRADE_FILTER_OPTIONS.map((g) => {
+          const active = value.includes(g);
+          const meta = parseGrade(g);
+          return (
+            <button
+              key={g}
+              type="button"
+              onClick={() => onChange(toggleIn(value, g))}
+              aria-pressed={active}
+              aria-label={g === "N/A" ? "Not graded" : `${g}, ${meta.name}`}
+              title={g === "N/A" ? "Not graded" : meta.name}
+              className={cn(
+                "rounded-lg p-1 transition-colors",
+                active ? "bg-signal/10 ring-1 ring-signal" : "hover:bg-ink-900/5",
+              )}
+            >
+              {g === "N/A" ? (
+                <span className="inline-flex h-7 min-w-8 items-center justify-center rounded-md bg-ink-100 px-2 text-[13px] font-semibold text-ink-500 ring-1 ring-inset ring-ink-300/60">
+                  N/A
+                </span>
+              ) : (
+                <GradeStamp grade={g} size="md" className="min-w-9" />
+              )}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-function SchoolList({ schools, loading, selected, onSelect, search, setSearch }) {
+function SchoolList({ schools, loading, selected, onChange, search, setSearch, total = 0, hasMore = false, onLoadMore }) {
   const list = schools?.data || [];
+  const isSelected = (id) => selected.some((x) => x.id === id);
+  const toggle = (s) => onChange(isSelected(s._id) ? selected.filter((x) => x.id !== s._id) : [...selected, { id: s._id, name: s.name }]);
+
   return (
     <div>
+      {selected.length > 0 && (
+        <div className="mb-3">
+          <div className="mb-1.5 flex items-center justify-between text-xs text-ink-500">
+            <span>{selected.length} selected</span>
+            <button type="button" onClick={() => onChange([])} className="font-medium text-signal-700 hover:underline">
+              Clear
+            </button>
+          </div>
+          <ul className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto" aria-label="Selected colleges">
+            {selected.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => onChange(selected.filter((x) => x.id !== c.id))}
+                  aria-label={`Remove ${c.name}`}
+                  className="group inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-signal/10 pl-2.5 pr-1.5 text-xs font-medium text-signal-700 transition-colors hover:bg-signal/20"
+                >
+                  <span className="max-w-[150px] truncate">{c.name}</span>
+                  <X className="h-3 w-3 shrink-0 opacity-60 group-hover:opacity-100" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true" />
         <input
@@ -121,43 +184,69 @@ function SchoolList({ schools, loading, selected, onSelect, search, setSearch })
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search colleges"
           aria-label="Search colleges"
-          className="h-9 w-full rounded-md border border-ink-200 pl-8 pr-3 text-sm placeholder:text-ink-400 focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/20 [&::-webkit-search-cancel-button]:hidden"
+          className="h-9 w-full rounded-lg border border-ink-200 bg-white pl-8 pr-3 text-sm placeholder:text-ink-400 focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/20 [&::-webkit-search-cancel-button]:hidden"
         />
       </div>
-      <ul className="mt-2 max-h-60 overflow-y-auto" role="listbox" aria-label="Committed college">
-        {loading ? (
-          Array.from({ length: 5 }).map((_, i) => (
-            <li key={i} className="flex animate-pulse items-center gap-3 px-2 py-2">
-              <span className="h-5 w-5 rounded bg-ink-100" />
-              <span className="h-3 w-2/3 rounded bg-ink-100" />
-            </li>
-          ))
-        ) : list.length === 0 ? (
-          <li className="px-2 py-6 text-center text-[13px] text-ink-500">No colleges match “{search}”.</li>
-        ) : (
-          list.map((s) => {
-            const active = selected?.id === s._id;
-            return (
-              <li key={s._id} role="option" aria-selected={active}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(active ? null : { id: s._id, name: s.name })}
-                  className={cn(
-                    "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors",
-                    active ? "bg-signal-50 font-medium text-signal-700" : "text-ink-700 hover:bg-ink-50",
-                  )}
-                >
-                  <CollegeLogo src={s.logo} className="h-5 w-5" />
-                  <span className="min-w-0 flex-1 truncate">
-                    <Highlight text={s.name} query={search} />
-                  </span>
-                  {active && <Check className="h-4 w-4 shrink-0" />}
-                </button>
+
+      <div className="mt-2 overflow-hidden rounded-lg border border-ink-900/[0.08] bg-white/60">
+        <ul className="max-h-64 overflow-y-auto overscroll-contain p-1" role="listbox" aria-multiselectable="true" aria-label="Committed college">
+          {loading ? (
+            Array.from({ length: 6 }).map((_, i) => (
+              <li key={i} className="flex animate-pulse items-center gap-3 px-2 py-2">
+                <span className="h-4 w-4 rounded bg-ink-100" />
+                <span className="h-5 w-5 rounded bg-ink-100" />
+                <span className="h-3 w-2/3 rounded bg-ink-100" />
               </li>
-            );
-          })
+            ))
+          ) : list.length === 0 ? (
+            <li className="px-2 py-8 text-center text-[13px] text-ink-500">
+              {search ? `No colleges match “${search}”.` : "No colleges yet."}
+            </li>
+          ) : (
+            list.map((s) => {
+              const on = isSelected(s._id);
+              return (
+                <li key={s._id} role="option" aria-selected={on}>
+                  <button
+                    type="button"
+                    onClick={() => toggle(s)}
+                    className={cn(
+                      "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors",
+                      on ? "bg-signal-50 font-medium text-signal-700" : "text-ink-700 hover:bg-ink-900/[0.04]",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                        on ? "border-signal bg-signal text-white" : "border-ink-300 bg-white",
+                      )}
+                      aria-hidden="true"
+                    >
+                      {on && <Check className="h-3 w-3" strokeWidth={3} />}
+                    </span>
+                    <CollegeLogo src={s.logo} className="h-5 w-5" />
+                    <span className="min-w-0 flex-1 truncate">
+                      <Highlight text={s.name} query={search} />
+                    </span>
+                  </button>
+                </li>
+              );
+            })
+          )}
+        </ul>
+        {!loading && list.length > 0 && (
+          <div className="flex items-center justify-between gap-2 border-t border-ink-900/[0.06] bg-ink-900/[0.02] px-3 py-1.5 text-xs text-ink-500">
+            <span>
+              {hasMore ? `Showing ${list.length} of ${total.toLocaleString()}` : `${list.length} ${list.length === 1 ? "college" : "colleges"}`}
+            </span>
+            {hasMore && onLoadMore && (
+              <button type="button" onClick={onLoadMore} className="font-medium text-signal-700 hover:underline">
+                Show more
+              </button>
+            )}
+          </div>
         )}
-      </ul>
+      </div>
     </div>
   );
 }
@@ -205,13 +294,17 @@ function Section({ title, children }) {
 
 /* ------------------------- Slide-over (right-hand) ------------------------- */
 
-const EMPTY_DRAFT = { position: "", gradYear: "", footballGrade: "", personalGrade: "", school: null, state: "", city: "" };
+const EMPTY_DRAFT = { position: [], gradYear: [], footballGrade: [], personalGrade: [], school: [], state: "", city: "" };
+
+/** How many filter groups have something picked (what the "All filters" badge counts). */
+const countGroups = (d) =>
+  [d.position, d.gradYear, d.footballGrade, d.personalGrade, d.school].filter((v) => v.length > 0).length + (d.state ? 1 : 0);
 
 /**
  * A second way to filter: every criterion in one right-hand panel.
  * Choices are staged and only applied when "Apply filters" is pressed.
  */
-function FilterDrawer({ open, onClose, f, set, schools, schoolsLoading, schoolSearch, setSchoolSearch }) {
+function FilterDrawer({ open, onClose, f, set, schools, schoolsLoading, schoolSearch, setSchoolSearch, schoolsTotal, schoolsHasMore, onLoadMoreSchools }) {
   const [draft, setDraft] = useState(f);
 
   // Each time the panel opens it starts from what is currently applied.
@@ -221,7 +314,7 @@ function FilterDrawer({ open, onClose, f, set, schools, schoolsLoading, schoolSe
   }, [open]);
 
   const pick = (key) => (v) => setDraft((p) => ({ ...p, [key]: v }));
-  const count = [draft.position, draft.gradYear, draft.footballGrade, draft.personalGrade, draft.school, draft.state].filter(Boolean).length;
+  const count = countGroups(draft);
 
   const apply = () => {
     set.position(draft.position);
@@ -240,7 +333,7 @@ function FilterDrawer({ open, onClose, f, set, schools, schoolsLoading, schoolSe
       onClose={onClose}
       variant="drawer"
       title="All filters"
-      description="Choose your criteria, then apply them to the list."
+      description="Pick one or more in each group, then apply them to the list."
       footer={
         <>
           <Button variant="ghost" onClick={() => setDraft(EMPTY_DRAFT)} disabled={count === 0}>
@@ -271,7 +364,10 @@ function FilterDrawer({ open, onClose, f, set, schools, schoolsLoading, schoolSe
           selected={draft.school}
           search={schoolSearch}
           setSearch={setSchoolSearch}
-          onSelect={pick("school")}
+          onChange={pick("school")}
+          total={schoolsTotal}
+          hasMore={schoolsHasMore}
+          onLoadMore={onLoadMoreSchools}
         />
       </Section>
       <Section title="Location">
@@ -309,19 +405,31 @@ function FilterButton({ label, value, triggerProps, open }) {
 }
 
 /**
- * All the filtering controls. `f` is the filter state, `set` the setters.
- * Renders popovers from md up and a single "Filters" button (bottom sheet) on phones.
+ * All the filtering controls. `f` is the filter state (lists for position, class, grades, college),
+ * `set` the setters. Renders popovers from md up and a single "Filters" button (bottom sheet) on phones.
  */
-export function FilterBar({ f, set, schools, schoolsLoading, schoolSearch, setSchoolSearch, activeCount, onClearAll }) {
+export function FilterBar({
+  f,
+  set,
+  schools,
+  schoolsLoading,
+  schoolSearch,
+  setSchoolSearch,
+  schoolsTotal,
+  schoolsHasMore,
+  onLoadMoreSchools,
+  activeCount,
+  onClearAll,
+}) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const locationLabel = f.city ? `${f.city}, ${f.state}` : f.state;
-  const positionLabel = POSITIONS.find((p) => p.value === f.position)?.label;
+  const positionLabel = summarize(f.position.map((v) => POSITIONS.find((p) => p.value === v)?.label || v));
 
   return (
     <>
-      {/* md+: one popover per filter */}
+      {/* md+: one popover per filter (they stay open so several values can be picked) */}
       <div className="hidden flex-wrap items-center gap-2 md:flex">
         <Popover
           label="Position"
@@ -330,91 +438,57 @@ export function FilterBar({ f, set, schools, schoolsLoading, schoolSearch, setSc
             <FilterButton label="Position" value={positionLabel} triggerProps={triggerProps} open={open} />
           )}
         >
-          {({ close }) => (
-            <PositionGrid
-              value={f.position}
-              onChange={(v) => {
-                set.position(v);
-                close();
-              }}
-            />
-          )}
+          <PositionGrid value={f.position} onChange={set.position} />
         </Popover>
 
         <Popover
           label="Class year"
           panelClassName="w-64 p-3"
           trigger={({ triggerProps, open }) => (
-            <FilterButton label="Class" value={f.gradYear} triggerProps={triggerProps} open={open} />
+            <FilterButton label="Class" value={summarize(f.gradYear)} triggerProps={triggerProps} open={open} />
           )}
         >
-          {({ close }) => (
-            <YearGrid
-              value={f.gradYear}
-              onChange={(v) => {
-                set.gradYear(v);
-                close();
-              }}
-            />
-          )}
+          <YearGrid value={f.gradYear} onChange={set.gradYear} />
         </Popover>
 
         <Popover
           label="Football character"
           panelClassName="w-80 p-3"
           trigger={({ triggerProps, open }) => (
-            <FilterButton label="Football grade" value={f.footballGrade} triggerProps={triggerProps} open={open} />
+            <FilterButton label="Football grade" value={summarize(f.footballGrade)} triggerProps={triggerProps} open={open} />
           )}
         >
-          {({ close }) => (
-            <GradeGrid
-              value={f.footballGrade}
-              onChange={(v) => {
-                set.footballGrade(v);
-                close();
-              }}
-            />
-          )}
+          <GradeGrid value={f.footballGrade} onChange={set.footballGrade} />
         </Popover>
 
         <Popover
           label="Personal character"
           panelClassName="w-80 p-3"
           trigger={({ triggerProps, open }) => (
-            <FilterButton label="Personal grade" value={f.personalGrade} triggerProps={triggerProps} open={open} />
+            <FilterButton label="Personal grade" value={summarize(f.personalGrade)} triggerProps={triggerProps} open={open} />
           )}
         >
-          {({ close }) => (
-            <GradeGrid
-              value={f.personalGrade}
-              onChange={(v) => {
-                set.personalGrade(v);
-                close();
-              }}
-            />
-          )}
+          <GradeGrid value={f.personalGrade} onChange={set.personalGrade} />
         </Popover>
 
         <Popover
           label="Committed college"
           panelClassName="w-72 p-3"
           trigger={({ triggerProps, open }) => (
-            <FilterButton label="College" value={f.school?.name} triggerProps={triggerProps} open={open} />
+            <FilterButton label="College" value={summarize(f.school.map((s) => s.name))} triggerProps={triggerProps} open={open} />
           )}
         >
-          {({ close }) => (
-            <SchoolList
-              schools={schools}
-              loading={schoolsLoading}
-              selected={f.school}
-              search={schoolSearch}
-              setSearch={setSchoolSearch}
-              onSelect={(s) => {
-                set.school(s);
-                close();
-              }}
-            />
-          )}
+          <SchoolList
+            schools={schools}
+            loading={schoolsLoading}
+            selected={f.school}
+            search={schoolSearch}
+            setSearch={setSchoolSearch}
+            onChange={set.school}
+            total={schoolsTotal}
+            hasMore={schoolsHasMore}
+            onLoadMore={onLoadMoreSchools}
+          />
         </Popover>
 
         <Popover
@@ -455,6 +529,9 @@ export function FilterBar({ f, set, schools, schoolsLoading, schoolSearch, setSc
           schoolsLoading={schoolsLoading}
           schoolSearch={schoolSearch}
           setSchoolSearch={setSchoolSearch}
+          schoolsTotal={schoolsTotal}
+          schoolsHasMore={schoolsHasMore}
+          onLoadMoreSchools={onLoadMoreSchools}
         />
       </div>
 
@@ -503,7 +580,10 @@ export function FilterBar({ f, set, schools, schoolsLoading, schoolSearch, setSc
               selected={f.school}
               search={schoolSearch}
               setSearch={setSchoolSearch}
-              onSelect={set.school}
+              onChange={set.school}
+              total={schoolsTotal}
+              hasMore={schoolsHasMore}
+              onLoadMore={onLoadMoreSchools}
             />
           </Section>
           <Section title="Location">
@@ -517,23 +597,53 @@ export function FilterBar({ f, set, schools, schoolsLoading, schoolSearch, setSc
 
 /* ------------------------------ Applied filters ------------------------------ */
 
+/** One removable chip per picked value, so each can be dropped on its own. */
 export function AppliedChips({ f, set }) {
   const chips = [
-    f.position && { key: "position", label: "Position", value: f.position, clear: () => set.position("") },
-    f.gradYear && { key: "gradYear", label: "Class", value: f.gradYear, clear: () => set.gradYear("") },
-    f.footballGrade && { key: "fb", label: "Football", value: f.footballGrade, clear: () => set.footballGrade("") },
-    f.personalGrade && { key: "pg", label: "Personal", value: f.personalGrade, clear: () => set.personalGrade("") },
-    f.school && { key: "school", label: "College", value: f.school.name, clear: () => set.school(null) },
-    f.state && {
-      key: "loc",
-      label: "Location",
-      value: f.city ? `${f.city}, ${f.state}` : f.state,
-      clear: () => {
-        set.city("");
-        set.state("");
-      },
-    },
-  ].filter(Boolean);
+    ...f.position.map((v) => ({
+      key: `position-${v}`,
+      label: "Position",
+      value: POSITIONS.find((p) => p.value === v)?.label || v,
+      clear: () => set.position(f.position.filter((x) => x !== v)),
+    })),
+    ...f.gradYear.map((v) => ({
+      key: `year-${v}`,
+      label: "Class",
+      value: v,
+      clear: () => set.gradYear(f.gradYear.filter((x) => x !== v)),
+    })),
+    ...f.footballGrade.map((v) => ({
+      key: `fb-${v}`,
+      label: "Football",
+      value: v,
+      clear: () => set.footballGrade(f.footballGrade.filter((x) => x !== v)),
+    })),
+    ...f.personalGrade.map((v) => ({
+      key: `pg-${v}`,
+      label: "Personal",
+      value: v,
+      clear: () => set.personalGrade(f.personalGrade.filter((x) => x !== v)),
+    })),
+    ...f.school.map((s) => ({
+      key: `school-${s.id}`,
+      label: "College",
+      value: s.name,
+      clear: () => set.school(f.school.filter((x) => x.id !== s.id)),
+    })),
+    ...(f.state
+      ? [
+          {
+            key: "loc",
+            label: "Location",
+            value: f.city ? `${f.city}, ${f.state}` : f.state,
+            clear: () => {
+              set.city("");
+              set.state("");
+            },
+          },
+        ]
+      : []),
+  ];
 
   if (chips.length === 0) return null;
   return (

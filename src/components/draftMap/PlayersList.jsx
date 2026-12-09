@@ -18,6 +18,8 @@ const COLUMNS = [
   { field: "highSchool", label: "High school", cls: "min-w-[9rem]" },
   { field: "city", label: "Hometown", cls: "min-w-[8rem]" },
   { field: "stateOrProvince", label: "State", cls: "min-w-[5rem]" },
+  // The API can't sort by country, so this header is plain text.
+  { field: "country", label: "Country", cls: "min-w-[6rem]", sortable: false },
 ];
 
 const SortIcon = ({ dir }) =>
@@ -110,7 +112,7 @@ export default function PlayersList({ state }) {
       ) : (
         <>
           <div className="min-h-0 flex-1 overflow-auto">
-            <table className="w-full min-w-[1000px] border-separate border-spacing-0 text-left text-[13px]">
+            <table className="w-full min-w-[1100px] border-separate border-spacing-0 text-left text-[13px]">
               <thead className="sticky top-0 z-10">
                 <tr>
                   {COLUMNS.map((c) => {
@@ -122,14 +124,20 @@ export default function PlayersList({ state }) {
                         aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none"}
                         className={cn("border-b border-ink-900/10 bg-white/90 p-0 backdrop-blur", c.cls)}
                       >
-                        <button
-                          type="button"
-                          onClick={() => toggleSort(c.field)}
-                          className="group flex w-full items-center gap-1 whitespace-nowrap px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-ink-500 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
-                        >
-                          {c.label}
-                          <SortIcon dir={dir} />
-                        </button>
+                        {c.sortable === false ? (
+                          <span className="block whitespace-nowrap px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-500">
+                            {c.label}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => toggleSort(c.field)}
+                            className="group flex w-full items-center gap-1 whitespace-nowrap px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-ink-500 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
+                          >
+                            {c.label}
+                            <SortIcon dir={dir} />
+                          </button>
+                        )}
                       </th>
                     );
                   })}
@@ -163,6 +171,7 @@ export default function PlayersList({ state }) {
                         <td className="border-b border-ink-900/[0.06] px-3 py-2.5 text-ink-600">{dash(r.highSchool)}</td>
                         <td className="border-b border-ink-900/[0.06] px-3 py-2.5 text-ink-600">{dash(r.city)}</td>
                         <td className="border-b border-ink-900/[0.06] px-3 py-2.5 text-ink-600">{dash(r.stateOrProvince)}</td>
+                        <td className="border-b border-ink-900/[0.06] px-3 py-2.5 text-ink-600">{dash(r.country)}</td>
                       </tr>
                     ))}
               </tbody>

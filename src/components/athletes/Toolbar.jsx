@@ -16,7 +16,8 @@ export const SORT_OPTIONS = [
   { value: "Committed College", label: "Committed college" },
 ];
 
-export function SearchInput({ value, onChange, placeholder, className, inputRef }) {
+/** `hint` explains what the search looks at (shown as a tooltip and read out by screen readers). */
+export function SearchInput({ value, onChange, placeholder, className, inputRef, hint }) {
   return (
     <div className={cn("relative", className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true" />
@@ -28,7 +29,8 @@ export function SearchInput({ value, onChange, placeholder, className, inputRef 
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        aria-label={placeholder}
+        aria-label={hint ? `${placeholder}. ${hint}` : placeholder}
+        title={hint}
         className="h-9 w-full rounded-lg border border-white/80 bg-white/65 pl-9 pr-9 shadow-card backdrop-blur-md text-sm text-ink placeholder:text-ink-400 hover:border-ink-300 focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/20 [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (

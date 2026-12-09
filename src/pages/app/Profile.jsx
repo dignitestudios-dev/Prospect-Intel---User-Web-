@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -335,6 +335,11 @@ const Profile = () => {
       setMessageError("Tell the team what you'd like updated.");
       return;
     }
+    // Only topic tags with nothing typed after the colon: ask for the details.
+    if (description.split("\n").filter(Boolean).every((line) => /:\s*$/.test(line))) {
+      setMessageError("Add a few details after the topic so the team knows what you need.");
+      return;
+    }
     if (description.length < 5) {
       setMessageError("Add a little more detail so the team knows what to look for.");
       return;
@@ -379,8 +384,22 @@ const Profile = () => {
     }
   };
 
-  const addIdea = (idea) =>
-    setMessage((m) => (m.trim() ? `${m.trim()}${/[.!?]$/.test(m.trim()) ? "" : ","} ${idea.toLowerCase()}` : idea));
+  // A tag adds "Topic: " on its own line and leaves the caret after the colon, ready for the details.
+  const messageRef = useRef(null);
+  const addIdea = (idea) => {
+    const label = `${idea}: `;
+    const current = message.replace(/\s+$/, "");
+    const next = current ? `${current}\n${label}` : label;
+    setMessage(next.length > 500 ? message : next);
+    if (messageError) setMessageError("");
+    // Wait for the new text to render, then put the caret at the very end.
+    requestAnimationFrame(() => {
+      const el = messageRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+  };
 
   if (isLoading) return <ProfileSkeleton />;
 
@@ -696,6 +715,7 @@ const Profile = () => {
           ))}
         </div>
         <TextArea
+          ref={messageRef}
           data-autofocus
           label="Your message"
           value={message}

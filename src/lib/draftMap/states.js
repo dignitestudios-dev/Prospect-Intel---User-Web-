@@ -60,3 +60,10 @@ export const matchStates = (text) => {
   if (!t) return [];
   return US_STATES.filter((s) => s.name.toLowerCase().startsWith(t) || s.code.toLowerCase() === t);
 };
+
+/** A state by its code ("TX") or full name ("Texas"). */
+export const findState = (value) => {
+  const t = String(value || "").trim().toLowerCase();
+  if (!t) return undefined;
+  return US_STATES.find((s) => s.code.toLowerCase() === t || s.name.toLowerCase() === t);
+};

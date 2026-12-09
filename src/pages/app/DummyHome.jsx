@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Heart, RefreshCw, SearchX, Users } from "lucide-react";
-import { getAthlete, getSchool } from "../../lib/query/queryFn";
+import { exportAthletesCsv, getAthlete, getSchool } from "../../lib/query/queryFn";
 import { logActivity } from "../../lib/store/actions/activityActions";
-import useDebounce, { useAppDispatch, useAppSelector } from "../../lib/store/hook";
-import { setFilters, resetFilters } from "../../lib/store/feature/filterSlice";
+import useDebounce, { useAppDispatch } from "../../lib/store/hook";
 import { ErrorToast, SuccessToast } from "../../components/global/Toaster";
 import Pagination from "../../components/global/Pagination";
-import axiosinstance from "../../axios";
 import AthleteResults from "../../components/athletes/AthleteResults";
 import { useBulkSave, useOpenAthlete, useToggleSave } from "../../components/athletes/hooks";
 import { AppliedChips, FilterBar } from "../../components/athletes/DiscoverFilters";
+import { buildAthleteUrl, parseAthleteUrl } from "../../components/athletes/urlFilters";
 import { SearchInput, SelectionBar, SortMenu, ViewToggle } from "../../components/athletes/Toolbar";
 import Button from "../../ui/Button";
 import Segmented from "../../ui/Segmented";
@@ -30,35 +30,40 @@ const readView = () => {
 
 const todayStamp = () => new Date().toISOString().slice(0, 10);
 
+const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const SCHOOL_STEP = 40; // colleges loaded per "Show more"
+
 const DummyHome = () => {
   const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
-  const savedFilters = useAppSelector((state) => state.filters);
+  // Search, filters, sort and paging live in the address bar (see urlFilters.js).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initial = useRef(null);
+  if (!initial.current) initial.current = parseAthleteUrl(searchParams);
+  const i0 = initial.current;
 
-  // ---- filter / paging state (restored from the session, same shape as before) ----
-  const [page, setPage] = useState(savedFilters?.page || 1);
-  const [itemsPerPage, setItemsPerPage] = useState(savedFilters?.itemsPerPage || 10);
-  const [schoolPage, setSchoolPage] = useState(savedFilters?.schoolPage || 1);
-  const [search, setSearch] = useState(savedFilters?.search || "");
-  const [selectedPosition, setSelectedPosition] = useState(savedFilters?.selectedPosition || "");
-  const [personalPiScore, setPersonalPiScore] = useState(savedFilters?.personalPiScore || "");
-  const [footballPiScore, setFootBallPiScore] = useState(savedFilters?.footballPiScore || "");
-  const [selectedSchool, setSelectedSchool] = useState(savedFilters?.selectedSchool || null);
-  const [selectedState, setSelectedState] = useState(savedFilters?.selectedState || "");
-  const [selectedCity, setSelectedCity] = useState(savedFilters?.selectedCity || "");
-  const [selectedGradeYear, setSelectedGradeYear] = useState(savedFilters?.selectedGradeYear || "");
-  const [status, setStatus] = useState(savedFilters?.status ?? "active");
-  const [searchTerm, setSearchTerm] = useState(savedFilters?.searchTerm || "");
-  const [sortByName, setSortByName] = useState(savedFilters?.sortByName || false);
-  const [sortBy, setSortBy] = useState(savedFilters?.sortBy || "");
-  const [sortOrder, setSortOrder] = useState(savedFilters?.sortOrder || "asc");
+  const [page, setPage] = useState(i0.page);
+  const [itemsPerPage, setItemsPerPage] = useState(i0.itemsPerPage);
+  const [schoolLimit, setSchoolLimit] = useState(SCHOOL_STEP);
+  const [search, setSearch] = useState(i0.search);
+  const [selectedPosition, setSelectedPosition] = useState(i0.position);
+  const [personalPiScore, setPersonalPiScore] = useState(i0.personal);
+  const [footballPiScore, setFootBallPiScore] = useState(i0.football);
+  const [selectedSchool, setSelectedSchool] = useState(i0.school);
+  const [selectedState, setSelectedState] = useState(i0.state);
+  const [selectedCity, setSelectedCity] = useState(i0.city);
+  const [selectedGradeYear, setSelectedGradeYear] = useState(i0.gradYear);
+  const [status, setStatus] = useState(i0.status);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState(i0.sortBy);
+  const [sortOrder, setSortOrder] = useState(i0.sortOrder);
 
   // ---- screen-only state ----
   const [view, setViewState] = useState(readView);
   const [selectedIds, setSelectedIds] = useState([]);
   const [csvExportLoading, setCsvExportLoading] = useState(false);
 
-  const SchoolId = selectedSchool?.id || "";
+  const schoolIds = selectedSchool.map((x) => x.id);
   const isActive = status === "active" ? true : status === "inactive" ? false : "";
   const debouncedSearch = useDebounce(search, 500);
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
@@ -85,47 +90,51 @@ const DummyHome = () => {
     }
   };
 
-  // Keep filters saved in Redux and sessionStorage
+  // State -> address bar (replace, so Back leaves the page instead of stepping through every filter click).
+  const lastWritten = useRef(searchParams.toString());
   useEffect(() => {
-    dispatch(
-      setFilters({
-        page,
-        itemsPerPage,
-        schoolPage,
-        search,
-        selectedPosition,
-        personalPiScore,
-        footballPiScore,
-        selectedSchool,
-        selectedGradeYear,
-        selectedState,
-        selectedCity,
-        status,
-        searchTerm,
-        sortByName,
-        sortBy,
-        sortOrder,
-      }),
-    );
-  }, [
-    page,
-    itemsPerPage,
-    schoolPage,
-    search,
-    selectedPosition,
-    personalPiScore,
-    footballPiScore,
-    selectedSchool,
-    selectedGradeYear,
-    selectedState,
-    selectedCity,
-    status,
-    searchTerm,
-    sortByName,
-    sortBy,
-    sortOrder,
-    dispatch,
-  ]);
+    const next = buildAthleteUrl({
+      search,
+      position: selectedPosition,
+      gradYear: selectedGradeYear,
+      football: footballPiScore,
+      personal: personalPiScore,
+      school: selectedSchool,
+      state: selectedState,
+      city: selectedCity,
+      status,
+      sortBy,
+      sortOrder,
+      page,
+      itemsPerPage,
+    });
+    const text = next.toString();
+    if (text === searchParams.toString()) return;
+    lastWritten.current = text;
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, selectedPosition, selectedGradeYear, footballPiScore, personalPiScore, selectedSchool, selectedState, selectedCity, status, sortBy, sortOrder, page, itemsPerPage]);
+
+  // Address bar -> state, when it changes from outside (Back / Forward, or the Athletes link clearing it).
+  const urlText = searchParams.toString();
+  useEffect(() => {
+    if (urlText === lastWritten.current) return;
+    lastWritten.current = urlText;
+    const u = parseAthleteUrl(new URLSearchParams(urlText));
+    setSearch(u.search);
+    setSelectedPosition(u.position);
+    setSelectedGradeYear(u.gradYear);
+    setFootBallPiScore(u.football);
+    setPersonalPiScore(u.personal);
+    setSelectedSchool(u.school);
+    setSelectedState(u.state);
+    setSelectedCity(u.city);
+    setStatus(u.status);
+    setSortBy(u.sortBy);
+    setSortOrder(u.sortOrder);
+    setItemsPerPage(u.itemsPerPage);
+    setPage(u.page);
+  }, [urlText]);
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: [
@@ -136,7 +145,7 @@ const DummyHome = () => {
       selectedPosition,
       personalPiScore,
       footballPiScore,
-      SchoolId,
+      schoolIds,
       selectedGradeYear,
       status,
       selectedCity,
@@ -149,11 +158,11 @@ const DummyHome = () => {
         page,
         itemsPerPage,
         search: debouncedSearch,
-        selectedPosition,
-        personalPiScore,
-        footballPiScore,
-        SchoolId,
-        selectedGradeYear,
+        positions: selectedPosition,
+        personalGrades: personalPiScore,
+        footballGrades: footballPiScore,
+        schoolIds,
+        gradYears: selectedGradeYear,
         isActive,
         selectedCity,
         selectedState,
@@ -165,16 +174,13 @@ const DummyHome = () => {
   });
 
   const { data: schools, isLoading: schoolLoading } = useQuery({
-    queryKey: ["school", schoolPage, debouncedSearchTerm, sortByName],
-    queryFn: () =>
-      getSchool({
-        schoolPage,
-        searchTerm: debouncedSearchTerm,
-        sort: sortByName,
-      }),
-    keepPreviousData: true,
+    queryKey: ["school", schoolLimit, debouncedSearchTerm],
+    queryFn: () => getSchool({ itemsPerPage: schoolLimit, searchTerm: debouncedSearchTerm }),
+    placeholderData: keepPreviousData,
     staleTime: 1000 * 60 * 5,
   });
+  const schoolsTotal = schools?.pagination?.totalItems ?? 0;
+  const schoolsHasMore = (schools?.data?.length || 0) < schoolsTotal;
 
   // A changed filter returns to page 1 and logs which filters were applied.
   useEffect(() => {
@@ -186,11 +192,11 @@ const DummyHome = () => {
     setSelectedIds([]);
     const filters = {
       search,
-      position: selectedPosition,
-      personalPiScore,
-      footballPiScore: footballPiScore?.label || footballPiScore,
-      school: selectedSchool?.name || "",
-      gradYear: selectedGradeYear,
+      position: selectedPosition.join(", "),
+      personalPiScore: personalPiScore.join(", "),
+      footballPiScore: footballPiScore.join(", "),
+      school: selectedSchool.map((x) => x.name).join(", "),
+      gradYear: selectedGradeYear.join(", "),
       state: selectedState,
       city: selectedCity,
       status,
@@ -248,48 +254,51 @@ const DummyHome = () => {
   };
 
   const handleClearAll = () => {
-    setSelectedPosition("");
-    setPersonalPiScore("");
-    setFootBallPiScore("");
-    setSelectedGradeYear("");
+    setSelectedPosition([]);
+    setPersonalPiScore([]);
+    setFootBallPiScore([]);
+    setSelectedGradeYear([]);
     setSelectedCity("");
     setSelectedState("");
-    setSelectedSchool(null);
-    setSchoolPage(1);
+    setSelectedSchool([]);
+    setSchoolLimit(SCHOOL_STEP);
     setSearch("");
     setStatus("active");
     setPage(1);
     setItemsPerPage(10);
     setSearchTerm("");
-    setSortByName(false);
     setSortBy("");
     setSortOrder("asc");
-    dispatch(resetFilters());
   };
 
+  // Exports what the list is showing (same search, filters and status), or only the ticked rows.
   const handleCSVExport = async () => {
     setCsvExportLoading(true);
     try {
-      const response = await axiosinstance.post("/athlete/export/csv", {
-        athletes: selectedIds,
-        ...(status === "active" && { isActive: true }),
-        ...(status === "inactive" && { isActive: false }),
+      const csv = await exportAthletesCsv({
+        search: debouncedSearch,
+        positions: selectedPosition,
+        personalGrades: personalPiScore,
+        footballGrades: footballPiScore,
+        schoolIds,
+        gradYears: selectedGradeYear,
+        isActive,
+        selectedCity,
+        selectedState,
+        ids: selectedIds,
       });
-      if (response.status === 200) {
-        const blob = new Blob([response.data], { type: "text/csv" });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `athletes-${todayStamp()}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.URL.revokeObjectURL(url);
-        SuccessToast("Export ready. Your CSV is downloading.");
-        setSelectedIds([]);
-      }
+      const url = window.URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `athletes-${todayStamp()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      SuccessToast("Export ready. Your CSV is downloading.");
+      setSelectedIds([]);
     } catch (error) {
-      ErrorToast(error?.response?.data?.message || "Export failed. Try again.");
+      ErrorToast(error?.apiMessage || "Export failed. Try again.");
     } finally {
       setCsvExportLoading(false);
     }
@@ -309,12 +318,14 @@ const DummyHome = () => {
     state: selectedState,
     city: selectedCity,
   };
+  // A list setter that ignores "changes" to an identical list, so applying unchanged filters doesn't reset the page.
+  const setList = (setter) => (next) => setter((prev) => (sameList(prev, next) ? prev : next));
   const set = {
-    position: setSelectedPosition,
-    gradYear: setSelectedGradeYear,
-    footballGrade: setFootBallPiScore,
-    personalGrade: setPersonalPiScore,
-    school: setSelectedSchool,
+    position: setList(setSelectedPosition),
+    gradYear: setList(setSelectedGradeYear),
+    footballGrade: setList(setFootBallPiScore),
+    personalGrade: setList(setPersonalPiScore),
+    school: setList(setSelectedSchool),
     state: (v) => {
       setSelectedState(v);
       setSelectedCity("");
@@ -322,14 +333,9 @@ const DummyHome = () => {
     city: setSelectedCity,
   };
 
-  const activeCount = [
-    selectedPosition,
-    selectedGradeYear,
-    footballPiScore,
-    personalPiScore,
-    selectedSchool,
-    selectedState,
-  ].filter(Boolean).length;
+  const activeCount =
+    [selectedPosition, selectedGradeYear, footballPiScore, personalPiScore, selectedSchool].filter((v) => v.length > 0).length +
+    (selectedState ? 1 : 0);
   const hasQuery = activeCount > 0 || Boolean(search);
 
   const emptyState = hasQuery ? (
@@ -342,7 +348,9 @@ const DummyHome = () => {
         </Button>
       }
     >
-      Try a different name, or remove a filter to widen the list.
+      {search
+        ? "Search matches athlete names only. Check the spelling, or use the filters for position, class year, college or location."
+        : "Remove a filter to widen the list."}
     </EmptyState>
   ) : (
     <EmptyState icon={Users} title={status === "inactive" ? "No archived athletes" : "No athletes yet"}>
@@ -382,21 +390,33 @@ const DummyHome = () => {
           </Button>
           <Button variant="secondary" onClick={handleCSVExport} loading={csvExportLoading}>
             {!csvExportLoading && <Download className="h-4 w-4" />}
-            {selectedIds.length > 0 ? `Export selected (${selectedIds.length})` : "Export all"}
+            {selectedIds.length > 0 ? `Export selected (${selectedIds.length})` : hasQuery ? "Export filtered" : "Export all"}
           </Button>
         </div>
       </div>
 
       {/* Search and filters */}
       <div className="mt-5 flex flex-wrap items-start gap-2">
-        <SearchInput value={search} onChange={setSearch} placeholder="Search by athlete name" className="w-full md:w-72" />
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search by athlete name"
+          hint="Search matches athlete names only. Use the filters for position, class year, grades, college or location."
+          className="w-full md:w-72"
+        />
         <FilterBar
           f={f}
           set={set}
           schools={schools}
           schoolsLoading={schoolLoading}
           schoolSearch={searchTerm}
-          setSchoolSearch={setSearchTerm}
+          setSchoolSearch={(v) => {
+            setSearchTerm(v);
+            setSchoolLimit(SCHOOL_STEP);
+          }}
+          schoolsTotal={schoolsTotal}
+          schoolsHasMore={schoolsHasMore}
+          onLoadMoreSchools={() => setSchoolLimit((n) => n + SCHOOL_STEP)}
           activeCount={activeCount}
           onClearAll={handleClearAll}
         />
