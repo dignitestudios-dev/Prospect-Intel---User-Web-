@@ -1,5 +1,5 @@
-// US states and DC with a representative centre point (lat, lng).
-// The API doesn't geocode text, so a state search sends one of these as the centre.
+// States, provinces and territories (United States, Canada, Australia), each with the centre point of the region.
+// The API doesn't geocode text, so searching a region sends its centre (and the widest radius) to the API.
 export const US_STATES = [
   { code: "AL", name: "Alabama", lat: 32.806, lng: -86.791 },
   { code: "AK", name: "Alaska", lat: 61.385, lng: -152.268 },
@@ -54,16 +54,52 @@ export const US_STATES = [
   { code: "WY", name: "Wyoming", lat: 42.756, lng: -107.302 },
 ];
 
-/** States whose name starts with the text, or whose code equals it ("tx"). */
+export const CANADIAN_PROVINCES = [
+  { code: "AB", name: "Alberta", lat: 55.001, lng: -115.002 },
+  { code: "BC", name: "British Columbia", lat: 55.001, lng: -125.002 },
+  { code: "MB", name: "Manitoba", lat: 55.001, lng: -97.001 },
+  { code: "NB", name: "New Brunswick", lat: 46.5, lng: -66.75 },
+  { code: "NL", name: "Newfoundland and Labrador", lat: 53.822, lng: -61.23 },
+  { code: "NT", name: "Northwest Territories", lat: 65.0, lng: -118.0, type: "Territory" },
+  { code: "NS", name: "Nova Scotia", lat: 45.196, lng: -63.165 },
+  { code: "NU", name: "Nunavut", lat: 65.038, lng: -92.554, type: "Territory" },
+  { code: "ON", name: "Ontario", lat: 50.001, lng: -86.001 },
+  { code: "PE", name: "Prince Edward Island", lat: 46.504, lng: -63.595 },
+  { code: "QC", name: "Quebec", lat: 52.476, lng: -71.826 },
+  { code: "SK", name: "Saskatchewan", lat: 55.532, lng: -106.141 },
+  { code: "YT", name: "Yukon", lat: 63.0, lng: -136.003, type: "Territory" },
+];
+
+export const AUSTRALIAN_STATES = [
+  { code: "ACT", name: "Australian Capital Territory", lat: -35.488, lng: 149.003, type: "Territory" },
+  { code: "NSW", name: "New South Wales", lat: -31.876, lng: 147.287 },
+  { code: "NT", name: "Northern Territory", lat: -19.852, lng: 133.23, type: "Territory" },
+  { code: "QLD", name: "Queensland", lat: -22.165, lng: 144.584 },
+  { code: "SA", name: "South Australia", lat: -30.534, lng: 135.63 },
+  { code: "TAS", name: "Tasmania", lat: -42.035, lng: 146.637 },
+  { code: "VIC", name: "Victoria", lat: -36.599, lng: 144.678 },
+  { code: "WA", name: "Western Australia", lat: -25.23, lng: 121.019 },
+];
+
+const tag = (list, country, type) => list.map((r) => ({ type, ...r, country }));
+
+/** Every searchable region. The United States come first, so a shared code ("WA", "NT") resolves there first. */
+export const REGIONS = [
+  ...tag(US_STATES, "United States", "State"),
+  ...tag(CANADIAN_PROVINCES, "Canada", "Province"),
+  ...tag(AUSTRALIAN_STATES, "Australia", "State"),
+];
+
+/** Regions whose name starts with the text, or whose code equals it ("tx", "on", "nsw"). */
 export const matchStates = (text) => {
   const t = text.trim().toLowerCase();
   if (!t) return [];
-  return US_STATES.filter((s) => s.name.toLowerCase().startsWith(t) || s.code.toLowerCase() === t);
+  return REGIONS.filter((s) => s.name.toLowerCase().startsWith(t) || s.code.toLowerCase() === t);
 };
 
-/** A state by its code ("TX") or full name ("Texas"). */
+/** A region by its code ("TX", "ON") or full name ("Texas"). Codes shared by two countries resolve to the first. */
 export const findState = (value) => {
   const t = String(value || "").trim().toLowerCase();
   if (!t) return undefined;
-  return US_STATES.find((s) => s.code.toLowerCase() === t || s.name.toLowerCase() === t);
+  return REGIONS.find((s) => s.code.toLowerCase() === t || s.name.toLowerCase() === t);
 };

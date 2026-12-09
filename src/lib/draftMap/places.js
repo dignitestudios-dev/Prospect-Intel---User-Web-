@@ -39,9 +39,9 @@ export async function searchPlaces(text) {
   const oneLetter = q.length === 1; // keep a single letter tidy: prefix matches only, fewer states
 
   const states = matchStates(q).slice(0, oneLetter ? 3 : undefined).map((s) => ({
-    id: `state-${s.code}`,
+    id: `state-${s.country}-${s.code}`,
     label: s.name,
-    sub: "State · searches around its centre",
+    sub: `${s.type} · ${s.country} · searches around its centre`,
     lat: s.lat,
     lng: s.lng,
     radius: STATE_RADIUS,

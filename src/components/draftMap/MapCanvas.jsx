@@ -35,23 +35,55 @@ const HEAT_STOPS = [
   [153, 27, 27],
 ];
 
-// Colours for a heat layer whose hottest spot has `maxCount` players. deck.gl always stretches the colour
-// range to the busiest spot in view, which makes a lone player red. So the range is cut short: the hot end
-// is only reached by places with about REF_PLAYERS players or more. Many small steps keep it smooth.
-const HEAT_STEPS = 32;
+// 64 smooth steps along the ramp.
+const HEAT_STEPS = 64;
+const COLOR_RANGE = Array.from({ length: HEAT_STEPS }, (_, i) => {
+  const x = (i / (HEAT_STEPS - 1)) * (HEAT_STOPS.length - 1);
+  const a = Math.min(HEAT_STOPS.length - 2, Math.floor(x));
+  const f = x - a;
+  return HEAT_STOPS[a].map((c, k) => Math.round(c + (HEAT_STOPS[a + 1][k] - c) * f));
+});
+
+// ---- Heat colours that do not depend on the view -------------------------------------------------------
+// By default deck.gl stretches the colour ramp to the busiest spot on screen, so the same place is green when
+// zoomed out and red once you zoom in on it. A fixed colorDomain stops that: the colour then comes from the
+// number of players alone (about 1 = blue, 6 = green, 18 = orange, REF_PLAYERS or more = dark red).
+// deck.gl measures a fixed domain per metre of ground, so it has to be re-scaled as the zoom (and, a little,
+// the latitude) changes for a place to keep one colour. HEAT_K and the texture size were calibrated against a
+// real layer at several zooms and latitudes: the same weight gives the same colour at every zoom.
 const REF_PLAYERS = 36;
-const heatRange = (maxCount) => {
-  const top = Math.min(1, Math.sqrt(Math.max(1, maxCount) / REF_PLAYERS));
-  return Array.from({ length: HEAT_STEPS }, (_, i) => {
-    const x = ((i / (HEAT_STEPS - 1)) * top) * (HEAT_STOPS.length - 1);
-    const a = Math.min(HEAT_STOPS.length - 2, Math.floor(x));
-    const f = x - a;
-    return HEAT_STOPS[a].map((c, k) => Math.round(c + (HEAT_STOPS[a + 1][k] - c) * f));
-  });
+const HEAT_TEXTURE_SIZE = 512; // HEAT_K is calibrated for this size
+const HEAT_K = 2.2154e-5;
+const HEAT_FLOOR = 0.01; // below this share of the top value a pixel fades out (the soft edge)
+const deckZoomOf = (googleZoom) => googleZoom - 1; // deck.gl counts 512px tiles, Google 256px
+const heatDomain = (googleZoom, lat) => {
+  const hi = (REF_PLAYERS * HEAT_K * 2 ** deckZoomOf(googleZoom)) / Math.cos((lat * Math.PI) / 180);
+  return [hi * HEAT_FLOOR, hi];
 };
+// Zooming in further than this makes the heat blob wash out, so the map stops here.
+const MAX_ZOOM = 16;
 const BLUE = [10, 124, 194];
 
 const bubbleRadius = (count) => Math.min(34, 5 + Math.sqrt(count) * 4);
+
+/** Reports the map's zoom and centre latitude (rounded, so tiny pans don't rebuild the layers). */
+function ViewTracker({ onView }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!map) return undefined;
+    const read = () => {
+      const zoom = map.getZoom();
+      const lat = map.getCenter()?.lat();
+      if (!Number.isFinite(zoom) || !Number.isFinite(lat)) return;
+      const next = { zoom: Math.round(zoom * 50) / 50, lat: Math.round(lat * 2) / 2 };
+      onView((prev) => (prev && prev.zoom === next.zoom && prev.lat === next.lat ? prev : next));
+    };
+    read();
+    const handles = [map.addListener("zoom_changed", read), map.addListener("idle", read)];
+    return () => handles.forEach((h) => h.remove());
+  }, [map, onView]);
+  return null;
+}
 
 /** Hosts one deck.gl overlay on the Google map and keeps its layers in sync. */
 function DeckOverlay({ layers }) {
@@ -111,6 +143,7 @@ function CameraController({ center, radiusMiles, focus }) {
 
 export default function MapCanvas({ points, mode, center, radiusMiles, focus, loading, initialLoad = false, onSelect, onPickArea }) {
   const [hover, setHover] = useState(null);
+  const [view, setView] = useState(null); // { zoom, lat } of the Google map
   const onSelectRef = useRef(onSelect);
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -132,7 +165,6 @@ export default function MapCanvas({ points, mode, center, radiusMiles, focus, lo
     };
 
     const list = [];
-    const maxCount = points.reduce((m, p) => Math.max(m, p.count), 0);
 
     if (center) {
       list.push(
@@ -175,8 +207,9 @@ export default function MapCanvas({ points, mode, center, radiusMiles, focus, lo
           aggregation: "SUM",
           radiusPixels: 42,
           intensity: 1.2,
-          threshold: 0.04,
-          colorRange: heatRange(maxCount),
+          colorRange: COLOR_RANGE,
+          colorDomain: heatDomain(view?.zoom ?? US_ZOOM, view?.lat ?? US_CENTER.lat),
+          weightsTextureSize: HEAT_TEXTURE_SIZE,
         }),
         // Small dark dots mark each hometown (as in V2) and are the click targets.
         new ScatterplotLayer({
@@ -196,7 +229,7 @@ export default function MapCanvas({ points, mode, center, radiusMiles, focus, lo
       );
     }
     return list;
-  }, [points, mode, center, radiusMiles]);
+  }, [points, mode, center, radiusMiles, view]);
 
   // Drop a stale tooltip when the data under it changes.
   useEffect(() => setHover(null), [points, mode]);
@@ -207,6 +240,7 @@ export default function MapCanvas({ points, mode, center, radiusMiles, focus, lo
         defaultCenter={US_CENTER}
         defaultZoom={US_ZOOM}
         minZoom={3}
+        maxZoom={MAX_ZOOM}
         gestureHandling="greedy"
         mapTypeControl={false}
         streetViewControl={false}
@@ -221,6 +255,7 @@ export default function MapCanvas({ points, mode, center, radiusMiles, focus, lo
         styles={MAP_STYLES}
         style={{ width: "100%", height: "100%" }}
       >
+        <ViewTracker onView={setView} />
         <DeckOverlay layers={layers} />
         <CameraController center={center} radiusMiles={radiusMiles} focus={focus} />
       </GoogleMap>
