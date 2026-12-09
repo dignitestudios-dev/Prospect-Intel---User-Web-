@@ -374,9 +374,9 @@ export default function DraftMap() {
                         {filters.placeLabel.replace(`${PIN_PREFIX} · `, "")}
                       </p>
                       <p className="mt-0.5 text-xs text-ink-500">
-                        {isFetching || summary?.players === undefined
+                        {isFetching || summary?.players == null
                           ? "Counting players…"
-                          : `${summary.players.toLocaleString()} ${summary.players === 1 ? "player" : "players"} within ${filters.radiusMiles} mi`}
+                          : `${summary?.players?.toLocaleString()} ${summary?.players === 1 ? "player" : "players"} within ${filters.radiusMiles} mi`}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5">

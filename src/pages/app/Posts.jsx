@@ -164,7 +164,7 @@ const Posts = () => {
               <div className="flex justify-between items-center text-sm">
                 <div className="flex items-center space-x-2">
                   <FaHeart className="text-red-500" />
-                  <span>{post.likes.toLocaleString()}</span>
+                  <span>{(post?.likes ?? 0).toLocaleString()}</span>
                 </div>
                 <div className="flex items-center space-x-2">
                   <FaComment className="text-gray-400" />

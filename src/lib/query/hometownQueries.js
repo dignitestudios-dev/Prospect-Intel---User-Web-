@@ -12,5 +12,5 @@ export const getHometownBackground = async (
     params: { hometown, state, position, yearFrom, yearTo, nearbyMode, page, limit },
     signal,
   });
-  return res.data.data;
+  return res?.data?.data;
 };

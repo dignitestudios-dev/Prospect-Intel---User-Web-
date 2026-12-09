@@ -28,7 +28,7 @@ export const timeAgo = (date) => {
 export const formatAthleteForCSV = (athlete) => {
   return {
     // Basic
-    ID: athlete._id,
+    ID: athlete?._id,
     Name: athlete.basicInfo?.name,
     // Email: athlete.basicInfo?.email,
     Phone: athlete.basicInfo?.phone,
@@ -39,18 +39,18 @@ export const formatAthleteForCSV = (athlete) => {
     Weight: athlete.basicInfo?.weight,
     Team: athlete.basicInfo?.team,
     Status: athlete.basicInfo?.status,
-    Active: athlete.isActive ? "Yes" : "No",
+    Active: athlete?.isActive ? "Yes" : "No",
 
     // Family
     "Mother Name": athlete.family?.motherName,
     "Mother DOB": athlete.family?.motherDob
-      ? new Date(athlete.family.motherDob).toLocaleDateString()
+      ? new Date(athlete?.family?.motherDob).toLocaleDateString()
       : "",
     "Mother Occupation": athlete.family?.motherOccupation,
     "Mother Contact": athlete.family?.motherContact,
     "Father Name": athlete.family?.fatherName,
     "Father DOB": athlete.family?.fatherDob
-      ? new Date(athlete.family.fatherDob).toLocaleDateString()
+      ? new Date(athlete?.family?.fatherDob).toLocaleDateString()
       : "",
     "Father Occupation": athlete.family?.fatherOccupation,
     "Father Contact": athlete.family?.fatherContact,
@@ -108,7 +108,7 @@ export const formatAthleteForCSV = (athlete) => {
 export const formatAthleteForPDF = (athlete) => {
   return {
     basicInfo: {
-      id: athlete._id,
+      id: athlete?._id,
       name: athlete.basicInfo?.name || "N/A",
       position: athlete.basicInfo?.position || "N/A",
       gradYear: athlete.basicInfo?.gradYear || "N/A",

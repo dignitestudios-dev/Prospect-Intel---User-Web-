@@ -131,13 +131,13 @@ function AthleteTable({
             {loading ? (
               <TableSkeleton rows={8} columns={10} />
             ) : (
-              athletes.map((p) => {
-                const b = p.basicInfo || {};
-                const selected = selectedIds.includes(p._id);
-                const saved = forceSaved ?? Boolean(p.isSaved);
+              (athletes ?? []).map((p) => {
+                const b = p?.basicInfo || {};
+                const selected = selectedIds.includes(p?._id);
+                const saved = forceSaved ?? Boolean(p?.isSaved);
                 return (
                   <tr
-                    key={p._id}
+                    key={p?._id}
                     onClick={() => onOpen(p)}
                     className={cn(
                       "group cursor-pointer border-b border-ink-900/[0.06] text-[13px] transition-colors last:border-0",
@@ -147,7 +147,7 @@ function AthleteTable({
                     <td className="py-2 pl-4 pr-1" onClick={(e) => e.stopPropagation()}>
                       <Checkbox
                         checked={selected}
-                        onChange={() => toggleOne(p._id)}
+                        onChange={() => toggleOne(p?._id)}
                         aria-label={`Select ${b.name || "athlete"}`}
                       />
                     </td>
@@ -195,9 +195,9 @@ function AthleteTable({
                     <td className="py-2 pl-1 pr-3 text-right" onClick={(e) => e.stopPropagation()}>
                       <SaveButton
                         saved={saved}
-                        busy={savingId === p._id}
+                        busy={savingId === p?._id}
                         name={b.name}
-                        onClick={() => onToggleSave(p._id, saved)}
+                        onClick={() => onToggleSave(p?._id, saved)}
                       />
                     </td>
                   </tr>
@@ -214,8 +214,8 @@ function AthleteTable({
 /* ------------------------------ Cards (all sizes) ------------------------------ */
 
 function AthleteCard({ p, selected, onToggle, onOpen, onToggleSave, savingId, forceSaved }) {
-  const b = p.basicInfo || {};
-  const saved = forceSaved ?? Boolean(p.isSaved);
+  const b = p?.basicInfo || {};
+  const saved = forceSaved ?? Boolean(p?.isSaved);
   return (
     <article
       onClick={() => onOpen(p)}
@@ -245,9 +245,9 @@ function AthleteCard({ p, selected, onToggle, onOpen, onToggleSave, savingId, fo
         </div>
         <SaveButton
           saved={saved}
-          busy={savingId === p._id}
+          busy={savingId === p?._id}
           name={b.name}
-          onClick={() => onToggleSave(p._id, saved)}
+          onClick={() => onToggleSave(p?._id, saved)}
           className="-mr-1 -mt-1"
         />
       </div>
@@ -300,12 +300,12 @@ function AthleteCards({ athletes, loading, selectedIds, toggleOne, onOpen, onTog
   }
   return (
     <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3", className)}>
-      {athletes.map((p) => (
+      {(athletes ?? []).map((p) => (
         <AthleteCard
-          key={p._id}
+          key={p?._id}
           p={p}
-          selected={selectedIds.includes(p._id)}
-          onToggle={() => toggleOne(p._id)}
+          selected={selectedIds.includes(p?._id)}
+          onToggle={() => toggleOne(p?._id)}
           onOpen={onOpen}
           onToggleSave={onToggleSave}
           savingId={savingId}
@@ -339,7 +339,7 @@ export default function AthleteResults({
   emptyState,
   highlight = "",
 }) {
-  const ids = athletes.map((a) => a._id);
+  const ids = (athletes ?? []).map((a) => a?._id);
   const allSelected = ids.length > 0 && ids.every((id) => selectedIds.includes(id));
   const someSelected = !allSelected && ids.some((id) => selectedIds.includes(id));
 
@@ -347,7 +347,7 @@ export default function AthleteResults({
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const toggleAll = () => setSelectedIds(allSelected ? [] : ids);
 
-  if (!loading && athletes.length === 0) {
+  if (!loading && !(athletes?.length > 0)) {
     return <div className="card">{emptyState}</div>;
   }
 

@@ -101,7 +101,7 @@ function RaceDonut({ races }) {
     value: Math.max(0, Number(r.percent) || 0),
     color: raceColor(r.group, i),
   }));
-  const lead = rows.reduce((a, b) => (b.value > a.value ? b : a), rows[0]);
+  const lead = rows.reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a), rows[0]);
   const shown = active != null ? rows[active] : lead;
   const reduceMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 

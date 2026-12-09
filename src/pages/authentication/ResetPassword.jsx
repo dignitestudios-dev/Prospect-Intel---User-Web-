@@ -46,12 +46,12 @@ const ResetPassword = () => {
     try {
       const response = await axios.post("/admin/login", { email, password });
 
-      if (response.data.success) {
-        Cookies.set("token", response.data.data.token);
-        Cookies.set("user", JSON.stringify(response.data.data.admin));
+      if (response?.data?.success) {
+        Cookies.set("token", response?.data?.data?.token);
+        Cookies.set("user", JSON.stringify(response?.data?.data?.admin));
         navigate("/app/dashboard");
       } else {
-        ErrorToast(response.data.message || "Something went wrong. Try again.");
+        ErrorToast(response?.data?.message || "Something went wrong. Try again.");
       }
     } catch (error) {
       console.error("Login error:", error);

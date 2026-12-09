@@ -39,7 +39,7 @@ export default function PlayersDialog({ place, filters, onClose }) {
       size="lg"
       title={place?.title}
       description={
-        total !== undefined ? `${total.toLocaleString()} ${total === 1 ? "player" : "players"} drafted` : undefined
+        total != null ? `${total.toLocaleString()} ${total === 1 ? "player" : "players"} drafted` : undefined
       }
     >
       {isLoading ? (

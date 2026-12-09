@@ -26,7 +26,7 @@ export const getDraftMap = async (filters, signal) => {
     params: { ...buildParams(filters), mode: "heatmap" },
     signal,
   });
-  return res.data.data;
+  return res?.data?.data;
 };
 
 /** Sort params go out only when a column is chosen; otherwise the API's default order (newest year, first pick) applies. */
@@ -38,7 +38,7 @@ export const getDraftPlayers = async ({ page = 1, limit = 25, sortBy, sortDir, .
     params: { ...buildParams(filters), ...sortParams({ sortBy, sortDir }), page, limit },
     signal,
   });
-  return res.data;
+  return res?.data;
 };
 
 /** Error text from a failed blob request (the API's JSON error arrives as a Blob). */
@@ -89,5 +89,5 @@ export const getDraftLocationPlayers = async ({ locationKey, page = 1, limit = 2
     `/nfl-draft/map/locations/${encodeURIComponent(locationKey)}/players`,
     { params: { yearFrom, yearTo, positions, page, limit }, signal },
   );
-  return res.data;
+  return res?.data;
 };

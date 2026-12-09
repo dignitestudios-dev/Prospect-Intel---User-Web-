@@ -54,7 +54,7 @@ axiosinstance.interceptors.response.use(
       ErrorToast("Your internet connection is slow. Please try again.");
     }
 
-    if (error.response && error.response.status === 401) {
+    if (error?.response?.status === 401) {
       Cookies.remove("userToken");
       Cookies.remove("user");
       ErrorToast("Session expired. Please relogin");

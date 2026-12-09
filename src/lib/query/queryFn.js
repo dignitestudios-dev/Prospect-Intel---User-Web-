@@ -36,7 +36,7 @@ export const getAthlete = async ({
   if (sortBy) params.set("sortBy", sortBy);
   if (sortOrder) params.set("sortOrder", sortOrder);
   const res = await axiosinstance.get(`/athlete/user/list?${params}`);
-  return res.data;
+  return res?.data;
 };
 
 /**
@@ -68,7 +68,7 @@ export const exportAthletesCsv = async ({
   if (asList(ids).length) body.athletes = asList(ids);
   try {
     const res = await axiosinstance.post("/athlete/export/csv", body, { responseType: "blob", timeout: 120000 });
-    return res.data;
+    return res?.data;
   } catch (error) {
     // With responseType "blob" the API's JSON error arrives as a Blob: unwrap its message.
     const data = error?.response?.data;
@@ -98,12 +98,12 @@ export const getSchool = async ({
   // }
 
   const res = await axiosinstance.get(url);
-  return res.data;
+  return res?.data;
 };
 
 export const getAtheleteById = async (id) => {
   const res = await axiosinstance.get(`/athlete/${id}`);
-  return res.data.data;
+  return res?.data?.data;
 };
 export const getAtheleteSave = async ({
   page = 1,
@@ -123,19 +123,19 @@ export const getAtheleteSave = async ({
     url += `&sortOrder=${encodeURIComponent(sortOrder)}`;
   }
   const res = await axiosinstance.get(url);
-  return res.data;
+  return res?.data;
 };
 export const getProfile = async () => {
   const res = await axiosinstance.get(`/user/me`);
-  return res.data.data;
+  return res?.data?.data;
 };
 export const getNotification = async ({ page = 1, itemsPerPage = 10 }) => {
   const res = await axiosinstance.get(
     `/notification/me?page=${page}&limit=${itemsPerPage}`,
   );
-  return res.data;
+  return res?.data;
 };
 export const getNotificationCount = async () => {
   const res = await axiosinstance.get(`/notification/count`);
-  return res.data.data;
+  return res?.data?.data;
 };

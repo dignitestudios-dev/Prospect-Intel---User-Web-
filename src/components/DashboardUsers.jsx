@@ -25,8 +25,8 @@ const DashboardUsers = () => {
       try {
         const response = await axios.get(`/user?page=${page}&limit=${limit}`);
         const { data } = response;
-        setUsers(data.data.users);
-        setTotalUsers(data.data.total);
+        setUsers(data?.data?.users ?? []);
+        setTotalUsers(data?.data?.total ?? 0);
       } catch (error) {
         console.error('Error fetching users:', error);
       } finally {
@@ -134,17 +134,17 @@ const handleViewUser = (user) => navigate(`/app/user-details`, { state: { user }
             </thead>
             <tbody>
                {users.map((user) => (
-                <tr key={user._id} className="border-b hover:bg-gray-50 transition-all">
+                <tr key={user?._id} className="border-b hover:bg-gray-50 transition-all">
                  <td className="py-4 px-4 text-sm text-gray-800 flex items-center gap-3">
-  {user.profilePicture ? (
+  {user?.profilePicture ? (
     <img
-      src={user.profilePicture}
-      alt={user.name}
+      src={user?.profilePicture}
+      alt={user?.name}
       className="w-12 h-12 rounded-full object-cover"
     />
   ) : (
     <div className="w-12 h-12 rounded-full bg-blue-500 flex items-center justify-center text-white text-sm">
-      {user.name
+      {(user?.name ?? "")
         .split(' ')
         .map((word) => word[0])
         .slice(0, 2) // Get the initials (first 2 letters)
@@ -152,10 +152,10 @@ const handleViewUser = (user) => navigate(`/app/user-details`, { state: { user }
         .toUpperCase()}
     </div>
   )}
-  <span>{user.name}</span>
+  <span>{user?.name}</span>
                   </td>
-                  <td className="py-2 px-4 text-sm text-gray-800">{user.email}</td>
-                  <td className="py-2 px-4 text-sm text-gray-800">{user.address || 'Not Available'}</td>
+                  <td className="py-2 px-4 text-sm text-gray-800">{user?.email}</td>
+                  <td className="py-2 px-4 text-sm text-gray-800">{user?.address || 'Not Available'}</td>
                   <td className="py-2 px-4 text-sm text-gray-800">{user.supervisor}</td>
                   <td className="py-2 px-4 text-sm text-gray-800">{user.membershipNumber}</td>
                   <td className="py-2 px-4 text-sm text-gray-800">

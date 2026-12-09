@@ -76,7 +76,7 @@ export default function PlayersList({ state }) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-900/10 px-4 py-3">
         <div>
           <h2 className="text-sm font-semibold text-ink">
-            {total === undefined ? "Players" : `${total.toLocaleString()} ${total === 1 ? "player" : "players"}`}
+            {total == null ? "Players" : `${total.toLocaleString()} ${total === 1 ? "player" : "players"}`}
           </h2>
           <p className="text-xs text-ink-500">Same filters as the map. Click a column to sort.</p>
         </div>

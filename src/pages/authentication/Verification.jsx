@@ -54,10 +54,10 @@ const Verification = () => {
     try {
       const response = await axios.post("/verify-otp", { otp: otpString });
 
-      if (response.data.success) {
+      if (response?.data?.success) {
         navigate("/app/dashboard");
       } else {
-        ErrorToast(response.data.message || "That code didn't work. Try again.");
+        ErrorToast(response?.data?.message || "That code didn't work. Try again.");
       }
     } catch (error) {
       console.error("OTP verification error:", error);

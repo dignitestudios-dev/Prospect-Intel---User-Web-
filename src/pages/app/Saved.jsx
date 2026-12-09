@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Heart, HeartOff, RefreshCw, SearchX } from "lucide-react";
 import useDebounce from "../../lib/store/hook";
@@ -23,30 +23,64 @@ const readView = () => {
   }
 };
 
+// Search, sort and paging live in the address bar (?q=&sort=&dir=desc&page=2&size=25), so a refresh,
+// Back or a shared link keeps the same list. Defaults are left out of the link.
 const Saved = () => {
-  const [search, setSearch] = useState("");
-  const debouncedSearch = useDebounce(search, 400);
-  const [page, setPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
-  const [sortBy, setSortBy] = useState("");
-  const [sortOrder, setSortOrder] = useState("asc");
-  const [selectedIds, setSelectedIds] = useState([]);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [view, setViewState] = useState(readView);
+  const sizes = view === "cards" ? CARD_PAGE_SIZES : TABLE_PAGE_SIZES;
 
-  // A remembered card view must not start on a table-sized page.
+  const urlQ = searchParams.get("q") || "";
+  const sortBy = searchParams.get("sort") || "";
+  const sortOrder = searchParams.get("dir") === "desc" ? "desc" : "asc";
+  const page = Math.max(1, parseInt(searchParams.get("page"), 10) || 1);
+  const sizeParam = parseInt(searchParams.get("size"), 10);
+  const itemsPerPage = sizes.includes(sizeParam) ? sizeParam : sizes[0];
+
+  // Applies changes to the link; an empty or default value removes its key and any change but paging resets to page 1.
+  const update = useCallback(
+    (patch, { replace = false, keepPage = false } = {}) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          Object.entries(patch).forEach(([k, v]) => {
+            if (v === "" || v == null || v === "asc" && k === "dir") next.delete(k);
+            else next.set(k, String(v));
+          });
+          if (!keepPage) next.delete("page");
+          return next;
+        },
+        { replace },
+      );
+    },
+    [setSearchParams],
+  );
+
+  const [search, setSearch] = useState(urlQ);
+  const debouncedSearch = useDebounce(search, 400);
+  const [selectedIds, setSelectedIds] = useState([]);
+
+  // Typing writes ?q= once the debounce settles (replacing, so Back isn't flooded with keystrokes).
   useEffect(() => {
-    if (view === "cards" && !CARD_PAGE_SIZES.includes(itemsPerPage)) setItemsPerPage(CARD_PAGE_SIZES[0]);
+    if (debouncedSearch !== urlQ) update({ q: debouncedSearch }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [debouncedSearch]);
+
+  // Back / Forward or an edited link changes ?q=; mirror it into the input.
+  const lastQ = useRef(urlQ);
+  useEffect(() => {
+    if (urlQ !== lastQ.current) {
+      lastQ.current = urlQ;
+      if (urlQ !== search) setSearch(urlQ);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlQ]);
 
   const setView = (v) => {
     setViewState(v);
     // Keep the page size valid for the layout, so the last row of cards is never ragged.
-    const sizes = v === "cards" ? CARD_PAGE_SIZES : TABLE_PAGE_SIZES;
-    if (!sizes.includes(itemsPerPage)) {
-      setItemsPerPage(sizes[0]);
-      setPage(1);
-    }
+    const next = v === "cards" ? CARD_PAGE_SIZES : TABLE_PAGE_SIZES;
+    if (!next.includes(itemsPerPage)) update({ size: "" });
     try {
       localStorage.setItem(VIEW_KEY, v);
     } catch {
@@ -55,12 +89,12 @@ const Saved = () => {
   };
 
   const { data, isLoading, isFetching, refetch } = useQuery({
-    queryKey: ["atheletesave", page, itemsPerPage, debouncedSearch, sortBy, sortOrder],
+    queryKey: ["atheletesave", page, itemsPerPage, urlQ, sortBy, sortOrder],
     queryFn: () =>
       getAtheleteSave({
         page,
         itemsPerPage,
-        search: debouncedSearch,
+        search: urlQ,
         sortBy,
         sortOrder,
       }),
@@ -92,29 +126,19 @@ const Saved = () => {
 
   const handleSort = (columnKey) => {
     if (sortBy === columnKey) {
-      if (sortOrder === "asc") {
-        setSortOrder("desc");
-      } else {
-        setSortBy("");
-        setSortOrder("asc");
-      }
+      if (sortOrder === "asc") update({ dir: "desc" });
+      else update({ sort: "", dir: "" });
     } else {
-      setSortBy(columnKey);
-      setSortOrder("asc");
+      update({ sort: columnKey, dir: "" });
     }
-    setPage(1);
   };
 
-  useEffect(() => {
-    setPage(1);
-    setSelectedIds([]);
-  }, [debouncedSearch]);
-
+  // Selections belong to the page they were made on.
   useEffect(() => {
     setSelectedIds([]);
-  }, [page, itemsPerPage]);
+  }, [page, itemsPerPage, urlQ]);
 
-  const emptyState = debouncedSearch ? (
+  const emptyState = urlQ ? (
     <EmptyState
       icon={SearchX}
       title="No saved athletes match"
@@ -174,12 +198,8 @@ const Saved = () => {
           <SortMenu
             sortBy={sortBy}
             sortOrder={sortOrder}
-            onChange={(v) => {
-              setSortBy(v);
-              setSortOrder("asc");
-              setPage(1);
-            }}
-            onToggleOrder={() => setSortOrder((o) => (o === "asc" ? "desc" : "asc"))}
+            onChange={(v) => update({ sort: v, dir: "" })}
+            onToggleOrder={() => update({ dir: sortOrder === "asc" ? "desc" : "asc" }, { keepPage: true })}
           />
           <ViewToggle view={view} onChange={setView} />
         </div>
@@ -200,17 +220,14 @@ const Saved = () => {
           savingId={savingId}
           forceSaved
           emptyState={emptyState}
-          highlight={debouncedSearch}
+          highlight={urlQ}
         />
         {!isLoading && displayData.length > 0 && (
           <Pagination
             pagination={{ currentPage: page, totalPages }}
-            onPageChange={(n) => setPage(n)}
+            onPageChange={(n) => update({ page: n > 1 ? n : "" }, { keepPage: true })}
             itemsPerPage={itemsPerPage}
-            onItemsPerPageChange={(v) => {
-              setItemsPerPage(v);
-              setPage(1);
-            }}
+            onItemsPerPageChange={(v) => update({ size: v === sizes[0] ? "" : v })}
             itemsPerPageOptions={view === "cards" ? CARD_PAGE_SIZES : TABLE_PAGE_SIZES}
           />
         )}
