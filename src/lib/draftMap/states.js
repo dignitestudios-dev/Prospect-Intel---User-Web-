@@ -44,7 +44,7 @@ export const US_STATES = [
   { code: "SC", name: "South Carolina", lat: 33.857, lng: -80.945 },
   { code: "SD", name: "South Dakota", lat: 44.299, lng: -99.438 },
   { code: "TN", name: "Tennessee", lat: 35.747, lng: -86.692 },
-  { code: "TX", name: "Texas", lat: 31.054, lng: -97.563 },
+  { code: "TX", name: "Texas", lat: 31.35, lng: -99.23 },
   { code: "UT", name: "Utah", lat: 40.15, lng: -111.862 },
   { code: "VT", name: "Vermont", lat: 44.045, lng: -72.71 },
   { code: "VA", name: "Virginia", lat: 37.769, lng: -78.17 },
