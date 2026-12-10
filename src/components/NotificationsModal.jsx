@@ -49,7 +49,7 @@ const NotificationsModal = ({ isOpen, onClose }) => {
               placeholder="Enter description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 bg-transparent border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-700 text-white placeholder-gray-400"
+              className="max-h-[240px] min-h-[96px] w-full resize-y overflow-y-auto px-3 py-2 bg-transparent border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-700 text-white placeholder-gray-400"
               rows="4"
               required
             />

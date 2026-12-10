@@ -79,7 +79,7 @@ export const TextArea = forwardRef(function TextArea(
         aria-invalid={error ? true : undefined}
         className={cn(
           base,
-          "min-h-[112px] resize-y px-3 py-2.5 leading-relaxed",
+          "max-h-[240px] min-h-[112px] resize-y overflow-y-auto px-3 py-2.5 leading-relaxed",
           error ? "border-red-500" : "border-ink-200 hover:border-ink-300",
         )}
         {...rest}
