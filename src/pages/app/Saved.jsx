@@ -111,7 +111,15 @@ const Saved = () => {
   const totalPages =
     data?.pagination?.totalPages || Math.ceil((athleteList?.length || 0) / itemsPerPage) || 1;
 
-  const totalResults = data?.pagination?.total ?? data?.pagination?.totalCount ?? athleteList?.length ?? 0;
+  // totalItems is the count across every page; the list itself only holds the current one.
+  const totalResults = data?.pagination?.totalItems ?? athleteList?.length ?? 0;
+
+  // Removing the last athlete on a page leaves it empty, so step back to the last page that has rows.
+  const serverPages = data?.pagination?.totalPages;
+  useEffect(() => {
+    if (isFetching || serverPages === undefined || page <= Math.max(1, serverPages)) return;
+    update({ page: serverPages > 1 ? serverPages : "" }, { replace: true, keepPage: true });
+  }, [isFetching, serverPages, page, update]);
 
   // Server-paged responses are used as-is; a plain array is paged here.
   const displayData = useMemo(() => {

@@ -231,7 +231,7 @@ const DummyHome = () => {
 
   const athletes = data?.data || [];
   const pagination = data?.pagination;
-  const total = pagination?.total ?? pagination?.totalCount ?? athletes.length;
+  const total = pagination?.totalItems ?? athletes.length;
 
   const openAthlete = useOpenAthlete();
   const { toggle: toggleSave, savingId } = useToggleSave();
