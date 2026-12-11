@@ -26,6 +26,15 @@ function AppBoot({ children }) {
   );
 }
 
+// A new deploy removes the old page files, so a tab opened before it can no longer load them.
+// Reload once to pick up the new version; the time check stops a reload loop if it still fails.
+window.addEventListener("vite:preloadError", () => {
+  const last = Number(sessionStorage.getItem("pi_reloaded_at")) || 0;
+  if (Date.now() - last < 10000) return;
+  sessionStorage.setItem("pi_reloaded_at", String(Date.now()));
+  window.location.reload();
+});
+
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <Suspense fallback={<Loader />}>

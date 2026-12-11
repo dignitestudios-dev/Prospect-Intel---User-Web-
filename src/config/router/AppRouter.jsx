@@ -5,6 +5,7 @@ import RedirectIfAuth from "./RedirectIfAuth";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { ProtectedRoutes } from "../routes/ProtectedRoutes";
 import Loader from "../../components/global/Loader";
+import PageError from "../../components/global/PageError";
 import Cookies from "js-cookie";
 
 const AuthLayout = lazy(() => import("../../layouts/AuthLayout"));
@@ -18,10 +19,12 @@ const RootRedirect = () => {
 const router = createBrowserRouter([
     {
         path: "/",
+        errorElement: <PageError />,
         element: <RootRedirect />,
     },
     {
         path: "/auth",
+        errorElement: <PageError />,
         element: (
             <RedirectIfAuth>
                 <AuthLayout />
@@ -31,6 +34,7 @@ const router = createBrowserRouter([
     },
     {
         path: "/app",
+        errorElement: <PageError />,
         element: (
             <RequireAuth>
                 <DashboardLayout />
