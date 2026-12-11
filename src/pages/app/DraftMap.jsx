@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { APIProvider } from "@vis.gl/react-google-maps";
 import { AlertTriangle, MapPin, MapPinOff, Maximize2, Minimize2, SlidersHorizontal } from "lucide-react";
@@ -13,7 +13,7 @@ import {
   placeName,
   useDraftMap,
 } from "../../components/draftMap/hooks";
-import { FALLBACK_ATTRIBUTION, RADII } from "../../lib/draftMap/constants";
+import { FALLBACK_ATTRIBUTION, HEAT_BANDS, RADII } from "../../lib/draftMap/constants";
 import Button from "../../ui/Button";
 import EmptyState from "../../ui/EmptyState";
 import Segmented from "../../ui/Segmented";
@@ -57,6 +57,16 @@ export default function DraftMap() {
     error,
     refetch,
   } = useDraftMap(filters);
+
+  // Colour bands switched off in the heat map legend.
+  const [hiddenBands, setHiddenBands] = useState([]);
+  const toggleBand = (key) =>
+    setHiddenBands((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  const mapPoints = useMemo(() => {
+    if (filters.mode !== "heatmap" || !hiddenBands.length) return points;
+    const hidden = HEAT_BANDS.filter((b) => hiddenBands.includes(b.key));
+    return points.filter((p) => !hidden.some((b) => p.count >= b.min && p.count <= b.max));
+  }, [points, hiddenBands, filters.mode]);
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Filters start open; the heading folds them away to give the stats more room.
@@ -333,7 +343,7 @@ export default function DraftMap() {
             ) : (
               <>
                 <MapCanvas
-                  points={points}
+                  points={mapPoints}
                   mode={filters.mode}
                   center={filters.center}
                   radiusMiles={filters.radiusMiles}
@@ -395,20 +405,28 @@ export default function DraftMap() {
                   </p>
                 )}
                 {filters.mode === "heatmap" && (
-                  <div className="pointer-events-none absolute bottom-4 right-16 z-10 hidden rounded-xl bg-white/90 px-3 py-2 shadow-sm lg:block">
-                    <p className="text-[11px] font-medium text-ink-600">
-                      Players per place
-                    </p>
-                    <div
-                      className="mt-1 h-2 w-36 rounded-full"
-                      style={{
-                        background:
-                          "linear-gradient(90deg,#60a5fa,#34d399,#fbbf24,#f97316,#dc2626,#991b1b)",
-                      }}
-                    />
-                    <div className="mt-0.5 flex justify-between text-[10px] text-ink-500">
-                      <span>Fewer</span>
-                      <span>More</span>
+                  <div className="absolute left-3 top-3 z-10 rounded-xl bg-white/90 px-3 py-2 shadow-sm lg:bottom-4 lg:left-auto lg:right-16 lg:top-auto">
+                    <p className="text-[11px] font-medium text-ink-600">Players per place</p>
+                    <div className="mt-1.5 flex gap-1.5" role="group" aria-label="Show or hide heat map colours">
+                      {HEAT_BANDS.map((b) => {
+                        const on = !hiddenBands.includes(b.key);
+                        return (
+                          <button
+                            key={b.key}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => toggleBand(b.key)}
+                            title={`${on ? "Hide" : "Show"} places with ${b.label} players`}
+                            className={cn(
+                              "flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] transition",
+                              on ? "border-ink-200 bg-white text-ink" : "border-transparent text-ink-400 opacity-60",
+                            )}
+                          >
+                            <span className="h-2.5 w-2.5 rounded-full" style={{ background: on ? b.color : "#cbd5e1" }} />
+                            {b.label}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

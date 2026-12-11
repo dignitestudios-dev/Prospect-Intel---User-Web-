@@ -51,3 +51,11 @@ export const US_CENTER = { lat: 39.5, lng: -98.35 };
 export const US_ZOOM = 4;
 
 export const MILES_TO_METERS = 1609.344;
+
+// Heat map colours by the number of players in a place, matching the ramp in MapCanvas.
+export const HEAT_BANDS = [
+  { key: "blue", label: "1-3", color: "#60a5fa", min: 0, max: 3 },
+  { key: "green", label: "4-10", color: "#34d399", min: 4, max: 10 },
+  { key: "orange", label: "11-25", color: "#f97316", min: 11, max: 25 },
+  { key: "red", label: "26+", color: "#dc2626", min: 26, max: Infinity },
+];

@@ -1,14 +1,16 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useMapsLibrary } from "@vis.gl/react-google-maps";
 import { Loader2, MapPin, Search, X } from "lucide-react";
-import { preloadPlaces, searchPlaces } from "../../lib/draftMap/places";
+import { resolvePlace, searchPlaces } from "../../lib/draftMap/places";
 import { cn } from "../../ui/cn";
 import Highlight from "../../ui/Highlight";
 
-const MIN_CHARS = 1;
+// Each lookup is a billed Google request, so wait for three letters and a pause in typing.
+const MIN_CHARS = 3;
+const DEBOUNCE_MS = 400;
 
 /**
- * City / state search over data bundled with the app (hometowns with saved coordinates,
- * plus state centre points). Nothing is sent to a server or a third-party geocoder.
+ * Search any place in the world with Google Places Autocomplete.
  */
 export default function PlaceSearch({ selectedLabel, onSelect, onClear }) {
   const listId = useId();
@@ -18,9 +20,14 @@ export default function PlaceSearch({ selectedLabel, onSelect, onClear }) {
   const [items, setItems] = useState([]);
   const [searching, setSearching] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [focused, setFocused] = useState(false);
   const wrapRef = useRef(null);
   // Typing opens suggestions; applying a place (which also sets the text) must not.
   const typing = useRef(false);
+  const placesLib = useMapsLibrary("places");
+  // Groups the keystrokes and the final pick into one Google billing session, and keeps its
+  // results so retyping or deleting back to earlier text doesn't ask Google again.
+  const session = useRef(null);
 
   // Reflect the applied place (also after Back/Forward or clearing elsewhere).
   useEffect(() => {
@@ -30,24 +37,39 @@ export default function PlaceSearch({ selectedLabel, onSelect, onClear }) {
     setOpen(false);
   }, [selectedLabel]);
 
-  // Local lookup. The first one loads the place list; later ones are instant.
   useEffect(() => {
-    if (!typing.current || text.trim().length < MIN_CHARS) {
+    if (!typing.current || !placesLib || text.trim().length < MIN_CHARS) {
       setItems([]);
+      setSearching(false);
+      return undefined;
+    }
+    const query = text.trim();
+    const key = query.toLowerCase();
+    setFailed(false);
+    const known = session.current?.results.get(key);
+    if (known) {
+      setItems(known);
       setSearching(false);
       return undefined;
     }
     let stale = false;
     setSearching(true);
-    setFailed(false);
-    searchPlaces(text)
-      .then((res) => !stale && setItems(res))
-      .catch(() => !stale && (setItems([]), setFailed(true)))
-      .finally(() => !stale && setSearching(false));
+    const timer = setTimeout(() => {
+      session.current ??= { token: new placesLib.AutocompleteSessionToken(), results: new Map() };
+      const { token, results } = session.current;
+      searchPlaces(placesLib, query, token)
+        .then((res) => {
+          results.set(key, res);
+          if (!stale) setItems(res);
+        })
+        .catch(() => !stale && (setItems([]), setFailed(true)))
+        .finally(() => !stale && setSearching(false));
+    }, DEBOUNCE_MS);
     return () => {
       stale = true;
+      clearTimeout(timer);
     };
-  }, [text]);
+  }, [text, placesLib]);
 
   // Close when a click lands outside the control.
   useEffect(() => {
@@ -56,12 +78,18 @@ export default function PlaceSearch({ selectedLabel, onSelect, onClear }) {
     return () => document.removeEventListener("mousedown", onDown);
   }, []);
 
-  const choose = (item) => {
-    if (item.disabled) return;
+  const choose = async (item) => {
     typing.current = false;
     setText(item.label);
     setOpen(false);
-    onSelect({ lat: item.lat, lng: item.lng, label: item.label, radius: item.radius });
+    setFailed(false);
+    try {
+      onSelect(await resolvePlace(item));
+    } catch {
+      setFailed(true);
+    } finally {
+      session.current = null; // the session ends with the pick
+    }
   };
 
   // Only keyboard moves scroll the list; hovering with the mouse must not make it jump.
@@ -73,11 +101,9 @@ export default function PlaceSearch({ selectedLabel, onSelect, onClear }) {
   }, [active, open, listId]);
 
   const step = (dir) => {
-    const enabled = items.map((it, i) => (it.disabled ? -1 : i)).filter((i) => i >= 0);
-    if (!enabled.length) return;
-    const at = enabled.indexOf(active);
+    if (!items.length) return;
     scrollToActive.current = true;
-    setActive(enabled[(at + dir + enabled.length) % enabled.length]);
+    setActive((active + dir + items.length) % items.length);
   };
 
   const onKeyDown = (e) => {
@@ -110,22 +136,23 @@ export default function PlaceSearch({ selectedLabel, onSelect, onClear }) {
         <input
           type="text"
           role="combobox"
-          aria-label="Search a US city or state"
+          aria-label="Search a place"
           aria-expanded={showList}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
           autoComplete="off"
           value={text}
-          placeholder="Search a city or state, e.g. Houston"
+          placeholder="Search any place, e.g. Houston"
           onChange={(e) => {
             typing.current = true;
             setText(e.target.value);
             setActive(-1);
             setOpen(true);
           }}
+          onBlur={() => setFocused(false)}
           onFocus={() => {
-            preloadPlaces();
+            setFocused(true);
             if (items.length) setOpen(true);
           }}
           onKeyDown={onKeyDown}
@@ -149,14 +176,18 @@ export default function PlaceSearch({ selectedLabel, onSelect, onClear }) {
         </span>
       </div>
 
+      {focused && text.trim().length < MIN_CHARS && (
+        <p className="mt-2 text-xs text-ink-500">Type at least {MIN_CHARS} letters to search.</p>
+      )}
+
       {failed && (
         <p className="mt-1 text-xs text-red-600" role="alert">
-          Couldn&apos;t load the place list. Check your connection and try again.
+          Place search isn&apos;t available right now. Please try again.
         </p>
       )}
 
       {showEmpty && (
-        <p className="mt-2 text-xs text-ink-500">No match. Try a city that has draft picks, or a state like Texas.</p>
+        <p className="mt-2 text-xs text-ink-500">No match. Check the spelling.</p>
       )}
 
       {showList && (
@@ -171,25 +202,26 @@ export default function PlaceSearch({ selectedLabel, onSelect, onClear }) {
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
-              aria-disabled={it.disabled || undefined}
-              onMouseEnter={() => !it.disabled && setActive(i)}
+              onMouseEnter={() => setActive(i)}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(it)}
               className={cn(
-                "flex items-center gap-2.5 rounded-lg px-2.5 py-2",
-                it.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+                "flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2",
                 i === active && "bg-signal-50",
               )}
             >
               <MapPin className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-ink">
-                  <Highlight text={it.label} query={text} />
+                  <Highlight text={it.title} query={text} />
                 </span>
                 <span className="block text-xs text-ink-500">{it.sub}</span>
               </span>
             </li>
           ))}
+          <li className="px-2.5 py-1 text-right text-[10px] text-ink-400" role="presentation">
+            Powered by Google
+          </li>
         </ul>
       )}
     </div>
