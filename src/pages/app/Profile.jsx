@@ -482,7 +482,7 @@ const Profile = () => {
           </div>
         </div>
 
-        <dl className={cn("grid grid-cols-2 divide-ink-900/10 border-t border-ink-900/10 bg-white/35 sm:grid-cols-3", "lg:grid-cols-6 lg:divide-x")}>
+        <dl className={cn("grid grid-cols-2 divide-ink-900/10 border-t border-ink-900/10 bg-white/35 sm:grid-cols-3", "lg:grid-cols-[repeat(5,auto)_minmax(0,1fr)] lg:divide-x")}>
           <FactTile icon={CalendarDays} label="Class">
             {show(b.gradYear)}
           </FactTile>
@@ -498,7 +498,7 @@ const Profile = () => {
           <FactTile icon={MapPin} label="State">
             {show(b.state)}
           </FactTile>
-          <div className="flex min-w-0 items-center gap-3 px-4 py-3.5">
+          <div className="col-span-2 flex min-w-0 items-center gap-3 px-4 py-3.5 sm:col-span-3 lg:col-span-1">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-signal/10 text-signal-700">
               {b.committedCollege?.logo ? (
                 <CollegeLogo src={b.committedCollege.logo} className="h-5 w-5" />
@@ -508,7 +508,7 @@ const Profile = () => {
             </span>
             <div className="min-w-0">
               <dt className="text-xs text-ink-500">Committed College</dt>
-              <dd className="truncate text-sm font-semibold text-ink" title={b.committedCollege?.name || undefined}>
+              <dd className="break-words text-sm font-semibold text-ink">
                 {b.committedCollege?.name || "None yet"}
               </dd>
             </div>
