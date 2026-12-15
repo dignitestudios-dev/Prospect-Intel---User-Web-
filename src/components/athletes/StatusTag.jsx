@@ -3,6 +3,8 @@ import { cn } from "../../ui/cn";
 // Tags that flag a risk read amber; everything else reads as a positive or neutral note.
 const CONCERNS = ["medical concern", "academic concern", "transfer risk", "off field concern"];
 
+const titleCase = (t) => String(t).replace(/\b\w/g, (c) => c.toUpperCase());
+
 export const isConcern = (tag = "") => CONCERNS.includes(String(tag).trim().toLowerCase());
 
 export default function StatusTag({ tag, size = "sm", onDark = false }) {
@@ -26,7 +28,7 @@ export default function StatusTag({ tag, size = "sm", onDark = false }) {
         aria-hidden="true"
         className={cn("h-1.5 w-1.5 rounded-full", concern ? "bg-amber-500" : onDark ? "bg-ink-300" : "bg-ink-400")}
       />
-      {tag}
+      {titleCase(tag)}
     </span>
   );
 }
@@ -44,7 +46,7 @@ export function StatusTags({ tags, max = 2, size = "sm", onDark = false }) {
       ))}
       {rest > 0 && (
         <span
-          title={list.slice(max).join(", ")}
+          title={list.slice(max).map(titleCase).join(", ")}
           className="rounded-full bg-ink-100 px-1.5 py-px text-[11px] font-medium text-ink-500"
         >
           +{rest}

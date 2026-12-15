@@ -12,6 +12,7 @@ import {
   MapPin,
   Quote,
   Ruler,
+  Trophy,
   Users,
   Weight,
 } from "lucide-react";
@@ -459,6 +460,7 @@ const Profile = () => {
                 )}
                 {Array.isArray(b.status) && b.status.length > 0 && (
                   <div className="mt-3">
+                    <p className="mb-1.5 text-xs font-medium text-ink-500">Current status</p>
                     <StatusTags tags={b.status} max={0} size="md" />
                   </div>
                 )}
@@ -482,7 +484,10 @@ const Profile = () => {
           </div>
         </div>
 
-        <dl className={cn("grid grid-cols-2 divide-ink-900/10 border-t border-ink-900/10 bg-white/35 sm:grid-cols-3", "lg:grid-cols-[repeat(5,auto)_minmax(0,1fr)] lg:divide-x")}>
+        <dl className={cn("grid grid-cols-2 divide-ink-900/10 border-t border-ink-900/10 bg-white/35 sm:grid-cols-3", "lg:grid-cols-[repeat(6,auto)_minmax(0,1fr)] lg:divide-x")}>
+          <FactTile icon={Trophy} label="Position">
+            {show(b.position)}
+          </FactTile>
           <FactTile icon={CalendarDays} label="Class">
             {show(b.gradYear)}
           </FactTile>
