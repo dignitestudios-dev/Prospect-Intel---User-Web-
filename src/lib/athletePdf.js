@@ -4,11 +4,12 @@
 //
 //   generateAthletePDF(athleteDetail, formatDate)
 //
-// A formal, single-column report: running header, identity block,
-// profile summary, character assessment, athletic background, family,
-// strengths and weaknesses. Every block of text
-// flows across pages, so very long entries never overflow or get cut.
-// A diagonal confidential watermark sits behind every page.
+// The classic profile layout: title bar, photo + logo beside an Athlete
+// Profile table, two columns (family / GPA, coach evaluation, athletic
+// background), character cards, other information, strengths and weaknesses.
+// Every box wraps its text and continues onto the next page when it is long,
+// so nothing is cut off or overlaps. A faint confidential watermark sits on
+// every page.
 // ============================================================
 import { jsPDF } from "jspdf";
 import { prospectLogo } from "../assets/export";
@@ -16,25 +17,23 @@ import axiosinstance from "../axios";
 import { parseGrade } from "../ui/grades";
 
 /* ------------------------------ palette ------------------------------ */
-const NAVY = [11, 29, 51];
-const ACCENT = [10, 124, 194];
-const PANEL = [246, 248, 251];
-const INK = [17, 24, 39];
-const BODY = [55, 65, 81];
-const MUTED = [107, 114, 128];
-const RULE = [209, 213, 219];
-const HAIR = [229, 231, 235];
-const GOOD = [4, 120, 87];
-const BAD = [185, 28, 28];
+const NAVY = [10, 36, 99];
+const WHITE = [255, 255, 255];
+const STRIPE = [245, 245, 245];
+const LINE = [200, 200, 200];
+const INK = [30, 30, 30];
+const LABEL = [90, 90, 90];
+const MUTED = [140, 140, 140];
+const GOOD = [37, 99, 235];
+const BAD = [239, 68, 68];
 
-// Grade colours (text / outline)
-const GRADE_RGB = {
-  A: [4, 120, 87],
-  B: [77, 124, 15],
-  C: [180, 83, 9],
-  D: [194, 65, 12],
-  F: [185, 28, 28],
-  NA: [107, 114, 128],
+// PI score badge: [background, text]
+const BADGE = {
+  A: [[11, 61, 46], WHITE],
+  B: [[29, 184, 99], WHITE],
+  C: [[244, 211, 94], INK],
+  D: [[255, 184, 5], INK],
+  F: [[255, 58, 58], WHITE],
 };
 
 /* ------------------------------ text utils ------------------------------ */
@@ -56,6 +55,11 @@ const clean = (str) =>
 
 const empty = (v) => v === undefined || v === null || String(v).trim() === "";
 const show = (v, fallback = "Not provided") => (empty(v) ? fallback : clean(v) || fallback);
+
+const titleCase = (t) =>
+  String(t)
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .replace(/\b(nil|fb|iq)\b/gi, (w) => w.toUpperCase());
 
 const phone = (p) => {
   if (empty(p)) return "";
@@ -113,355 +117,322 @@ export const generateAthletePDF = async (athleteDetail, formatDate = (d) => Stri
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   const PW = doc.internal.pageSize.getWidth(); // 612
   const PH = doc.internal.pageSize.getHeight(); // 792
-  const MX = 54; // left/right margin
-  const CW = PW - MX * 2;
-  const TOP = 74; // first content line on every page
-  const BOTTOM = PH - 62; // last content line on every page
+  const M = 24; // side margin
+  const FULL = PW - M * 2;
+  const GUTTER = 10;
+  const HALF = (FULL - GUTTER) / 2;
+  const HEADER_H = 36;
+  const TOP = HEADER_H + 12; // first content line on every page
+  const BOTTOM = PH - 30; // last content line on every page
+  const PAD = 7;
+  const TITLE_H = 22;
+  const SIZE = 8.5;
+  const LH = 11.5;
+  const GAP = 10;
+
+  let page = 1;
+  let y = TOP;
 
   // ---- primitives ----
-  const font = (style = "normal", size = 10) => {
+  const font = (style = "normal", size = SIZE, rgb = INK) => {
     doc.setFont("helvetica", style);
     doc.setFontSize(size);
+    doc.setTextColor(...rgb);
   };
-  const ink = (rgb) => doc.setTextColor(...rgb);
-  const rule = (x1, y1, x2, rgb = RULE, w = 0.6) => {
-    doc.setDrawColor(...rgb);
-    doc.setLineWidth(w);
-    doc.line(x1, y1, x2, y1);
+  const fill = (x, top, w, h, rgb) => {
+    doc.setFillColor(...rgb);
+    doc.rect(x, top, w, h, "F");
   };
-  const lead = (size) => size * 1.55;
-  const wrap = (text, w, size, style = "normal") => {
+  const box = (x, top, w, h) => {
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.5);
+    doc.rect(x, top, w, h, "S");
+  };
+  const hline = (x, top, w) => {
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.5);
+    doc.line(x, top, x + w, top);
+  };
+  const wrap = (text, w, style = "normal", size = SIZE) => {
     font(style, size);
-    return doc.splitTextToSize(clean(text), w);
+    return doc.splitTextToSize(clean(text) || " ", w);
   };
 
-  let y = TOP;
-  let logoData = await loadLogo();
-
-  // ---- page furniture ----
-  const LOGO = 38;
-  const drawRunningHeader = () => {
-    if (logoData) {
-      try {
-        doc.addImage(logoData, "PNG", MX - 2, 6, LOGO, LOGO);
-      } catch {
-        logoData = null;
-      }
-    }
-    if (!logoData) {
-      ink(NAVY);
-      font("bold", 9);
-      doc.text("PROSPECT INTEL", MX, 34, { charSpace: 1.8 });
-    }
-    rule(MX, 48, PW - MX, NAVY, 1.1);
+  // ---- pages ----
+  const header = () => {
+    fill(0, 0, PW, HEADER_H, NAVY);
+    font("bold", 16, WHITE);
+    doc.text("PROSPECT INTEL PLAYER PROFILE", PW / 2, HEADER_H / 2 + 5.5, { align: "center" });
   };
-
-  const newPage = () => {
-    doc.addPage();
-    drawRunningHeader();
+  const goTo = (pos) => {
+    page = pos.page;
+    y = pos.y;
+    doc.setPage(page);
+  };
+  const here = () => ({ page, y });
+  const later = (p, q) => (p.page > q.page || (p.page === q.page && p.y > q.y) ? p : q);
+  const nextPage = () => {
+    page += 1;
+    // A second column may already have created this page.
+    if (page > doc.internal.getNumberOfPages()) {
+      doc.addPage();
+      header();
+    } else {
+      doc.setPage(page);
+    }
     y = TOP;
   };
-
-  /** Start a new page if fewer than `h` points remain. */
   const ensure = (h) => {
-    if (y + h > BOTTOM) newPage();
+    if (y + h > BOTTOM) nextPage();
   };
 
-  const gap = (h) => {
-    y += h;
-  };
-
-  /** Text that flows line by line across pages. */
-  const flow = (text, x, w, { size = 9.5, style = "normal", rgb = BODY } = {}) => {
-    const ls = wrap(text, w, size, style);
-    const lh = lead(size);
-    ls.forEach((l) => {
-      ensure(lh);
-      font(style, size);
-      ink(rgb);
-      doc.text(l, x, y + size);
-      y += lh;
+  // ---- boxed card ----
+  // rows: [{ label, value, mark, markColor, empty }]
+  const layout = (rows, w, labelW) =>
+    rows.map((r) => {
+      const label = labelW && r.label ? wrap(r.label, labelW - PAD) : [];
+      const value = wrap(r.value, w - labelW - PAD * 2, r.empty ? "italic" : "normal");
+      const lines = Math.max(label.length, value.length, 1);
+      return { ...r, labelLines: label, valueLines: value, lines, h: lines * LH + 7 };
     });
-  };
+  const cardHeight = ({ rows, w, labelW = 0 }) => TITLE_H + layout(rows, w, labelW).reduce((t, r) => t + r.h, 0);
 
-  const section = (title, keepWith = 60) => {
-    ensure(34 + keepWith);
-    gap(10);
-    ink(NAVY);
-    font("bold", 9.5);
-    doc.text(title.toUpperCase(), MX, y + 9, { charSpace: 1.3 });
-    y += 16;
-    rule(MX, y, PW - MX, HAIR, 0.8);
-    doc.setDrawColor(...ACCENT);
-    doc.setLineWidth(2);
-    doc.line(MX, y, MX + 30, y);
-    y += 14;
-  };
-
-  /** Label on the left, value flowing on the right. */
-  const row = (label, value, { labelW = 128, rgb = INK, size = 9.5, hair = true } = {}) => {
-    const vw = CW - labelW;
-    const ls = wrap(value, vw, size);
-    const lh = lead(size);
-    ensure(lh * Math.min(2, ls.length) + 4);
-    ink(MUTED);
-    font("bold", 8);
-    doc.text(clean(label).toUpperCase(), MX, y + size - 0.5, { charSpace: 0.6 });
-    ls.forEach((l) => {
-      ensure(lh);
-      font("normal", size);
-      ink(rgb);
-      doc.text(l, MX + labelW, y + size);
-      y += lh;
-    });
-    y += 5;
-    if (hair) {
-      rule(MX, y - 2, PW - MX, HAIR, 0.5);
-      y += 5;
+  const titleBar = (x, w, title, score) => {
+    const top = y;
+    font("bold", 11);
+    doc.text(title, x + PAD, top + 15);
+    if (score) {
+      const [bg, fg] = BADGE[parseGrade(score).base] || [[156, 163, 175], WHITE];
+      const text = `PI Score  ${clean(score)}`;
+      font("bold", 8.5, fg);
+      const bw = doc.getTextWidth(text) + 12;
+      doc.setFillColor(...bg);
+      doc.roundedRect(x + w - bw - 5, top + 3.5, bw, 15, 3, 3, "F");
+      doc.text(text, x + w - bw + 1, top + 14);
     }
+    hline(x, top + TITLE_H, w);
+    y += TITLE_H;
   };
 
-  const gradeBox = (x, top, size, letterKey, grade) => {
-    const g = parseGrade(grade);
-    const rgb = GRADE_RGB[g.base || "NA"];
-    doc.setDrawColor(...rgb);
-    doc.setLineWidth(1.2);
-    doc.roundedRect(x, top, size, size, 3, 3, "S");
-    ink(rgb);
-    const label = g.base ? `${g.base}${g.modifier === "-" ? "-" : g.modifier}` : "-";
-    font("bold", size * 0.5);
-    const lw = doc.getTextWidth(label);
-    doc.text(label, x + (size - lw) / 2, top + size * 0.66);
+  /** Draws from the current position, continuing on new pages as needed. */
+  const card = ({ x = M, w = FULL, title, rows, labelW = 0, score, minHeight = 0, stripe = true }) => {
+    const items = layout(rows, w, labelW);
+    ensure(TITLE_H + Math.min(items[0]?.h || 0, LH * 3 + 7));
+    let top = y;
+    titleBar(x, w, title, score);
+    const split = () => {
+      box(x, top, w, y - top);
+      nextPage();
+      top = y;
+      titleBar(x, w, `${title} (continued)`, score);
+    };
+
+    items.forEach((r, i) => {
+      // Short rows move to the next page whole; long ones are split between lines.
+      if (y + r.h > BOTTOM && r.lines <= 6) split();
+      let done = 0;
+      while (done < r.lines) {
+        let fit = Math.min(r.lines - done, Math.floor((BOTTOM - y - 7) / LH));
+        if (fit < 1) {
+          split();
+          continue;
+        }
+        const h = fit * LH + 7;
+        if (stripe && i % 2 === 1) fill(x + 0.5, y, w - 1, h, STRIPE);
+        if (r.labelLines.length) {
+          font("normal", SIZE, LABEL);
+          r.labelLines.slice(done, done + fit).forEach((l, k) => doc.text(l, x + PAD, y + 11 + k * LH));
+        }
+        if (r.mark && done === 0) {
+          font("bold", 10, r.markColor);
+          doc.text(r.mark, x + PAD, y + 11);
+        }
+        font(r.empty ? "italic" : "normal", SIZE, r.empty ? MUTED : INK);
+        r.valueLines.slice(done, done + fit).forEach((l, k) => doc.text(l, x + labelW + PAD, y + 11 + k * LH));
+        y += h;
+        done += fit;
+        if (done < r.lines) split();
+      }
+      if (i < items.length - 1) hline(x, y, w);
+    });
+
+    if (minHeight && y - top < minHeight) y = Math.min(top + minHeight, BOTTOM);
+    box(x, top, w, y - top);
+  };
+
+  /** Two independent columns starting level; continues below the longer one. */
+  const columns = (left, right) => {
+    const start = here();
+    left();
+    const endLeft = here();
+    goTo(start);
+    right();
+    goTo(later(endLeft, here()));
+  };
+
+  /** Equal-height pair of cards side by side when both fit on one page, otherwise stacked full width. */
+  const pair = (first, second) => {
+    const h = Math.max(cardHeight({ ...first, w: HALF }), cardHeight({ ...second, w: HALF }));
+    if (h > BOTTOM - TOP) {
+      card(first);
+      y += GAP;
+      card(second);
+      return;
+    }
+    ensure(h);
+    columns(
+      () => card({ ...first, x: M, w: HALF, minHeight: h }),
+      () => card({ ...second, x: M + HALF + GUTTER, w: HALF, minHeight: h }),
+    );
   };
 
   // ============================================================
-  // Identity block
+  // Photo + logo  |  Athlete Profile
   // ============================================================
-  drawRunningHeader();
+  header();
+  const [photo, logo] = await Promise.all([loadAthletePhoto(b.image), loadLogo()]);
 
-  const photo = await loadAthletePhoto(b.image);
-  const PHW = 84;
-  const PHH = 104;
-  const PAD = 16;
-  const PHX = MX + PAD + 4;
-  const PHY = y + PAD;
-  doc.setFillColor(...PANEL);
-  doc.roundedRect(MX, y, CW, PHH + PAD * 2, 5, 5, "F");
-  doc.setFillColor(...ACCENT);
-  doc.roundedRect(MX, y + 14, 3.5, PHH + PAD * 2 - 28, 1.75, 1.75, "F");
-  doc.setDrawColor(...RULE);
-  doc.setLineWidth(0.8);
+  const PHW = 120;
+  const PHH = 140;
+  const placeholder = () => {
+    fill(M, TOP, PHW, PHH, [230, 230, 230]);
+    font("italic", 8, MUTED);
+    doc.text("Athlete Photo Not Provided", M + PHW / 2, TOP + PHH / 2, { align: "center" });
+  };
   if (photo) {
     try {
+      // Cover-crop so the picture is never stretched.
       const props = doc.getImageProperties(photo.data);
       const scale = Math.max(PHW / props.width, PHH / props.height);
       const w = props.width * scale;
       const h = props.height * scale;
       doc.saveGraphicsState();
-      doc.roundedRect(PHX, PHY, PHW, PHH, 3, 3, null);
+      doc.rect(M, TOP, PHW, PHH, null);
       doc.clip();
       doc.discardPath();
-      doc.addImage(photo.data, photo.type, PHX + (PHW - w) / 2, PHY + (PHH - h) / 2, w, h);
+      doc.addImage(photo.data, photo.type, M + (PHW - w) / 2, TOP + (PHH - h) / 2, w, h);
       doc.restoreGraphicsState();
     } catch {
-      try {
-        doc.addImage(photo.data, photo.type, PHX, PHY, PHW, PHH);
-      } catch {
-        /* keep the outline only */
-      }
+      placeholder();
     }
-    doc.roundedRect(PHX, PHY, PHW, PHH, 3, 3, "S");
   } else {
-    doc.setFillColor(243, 244, 246);
-    doc.roundedRect(PHX, PHY, PHW, PHH, 3, 3, "FD");
-    const initials = clean(b.name || "")
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((p) => p.charAt(0).toUpperCase())
-      .join("");
-    ink(MUTED);
-    font("bold", 26);
-    doc.text(initials || "-", PHX + PHW / 2, PHY + PHH / 2 + 9, { align: "center" });
+    placeholder();
   }
-
-  const TX = PHX + PHW + 22;
-  const TW = PW - MX - PAD - TX;
-  const name = show(b.name, "Unnamed athlete");
-  const nameSize = name.length > 44 ? 15 : name.length > 30 ? 18 : 23;
-  ink(NAVY);
-  font("bold", nameSize);
-  const nameLines = doc.splitTextToSize(name, TW).slice(0, 3);
-  nameLines.forEach((l, i) => doc.text(l, TX, PHY + nameSize - 2 + i * (nameSize + 3)));
-  let iy = PHY + nameSize - 2 + (nameLines.length - 1) * (nameSize + 3) + 20;
-
-  const meta = [b.position, b.gradYear && `Class of ${b.gradYear}`].filter(Boolean).map(clean).join("   |   ");
-  if (meta) {
-    ink(INK);
-    font("bold", 10.5);
-    doc.text(meta, TX, iy);
-    iy += 16;
-  }
-  const school = [b.schoolName, b.state].filter(Boolean).map(clean).join(", ");
-  ink(BODY);
-  font("normal", 10);
-  doc.splitTextToSize(school || "School not provided", TW)
-    .slice(0, 2)
-    .forEach((l) => {
-      doc.text(l, TX, iy);
-      iy += 14;
-    });
-
-  const tags = (Array.isArray(b.status) ? b.status : []).filter(Boolean).map(clean);
-  if (tags.length && iy < PHY + PHH - 6) {
-    ink(MUTED);
-    font("bold", 7.5);
-    doc.text("STATUS", TX, iy + 6, { charSpace: 0.8 });
-    ink(BODY);
-    font("normal", 9);
-    const tl = doc.splitTextToSize(tags.join("   /   "), TW - 46).slice(0, 2);
-    tl.forEach((l, i) => doc.text(l, TX + 46, iy + 6 + i * 12));
-  }
-  y = PHY + PHH + PAD + 16;
-
-  // ============================================================
-  // Profile summary (3 x 2 grid)
-  // ============================================================
-  const summary = [
-    ["Height", show(b.height, "-")],
-    ["Weight", empty(b.weight) ? "-" : `${clean(b.weight)} lb`],
-    ["GPA", show(b.gpa, "-")],
-    ["Class", show(b.gradYear, "-")],
-    ["State", show(b.state, "-")],
-    ["Committed college", show(b.committedCollege?.name, "None yet")],
-  ];
-  const cols = 3;
-  const cw = CW / cols;
-  const cellH = 46;
-  doc.setFillColor(...PANEL);
-  doc.roundedRect(MX, y, CW, cellH * 2, 5, 5, "F");
-  doc.setDrawColor(...HAIR);
-  doc.setLineWidth(0.8);
-  doc.line(MX + 14, y + cellH, PW - MX - 14, y + cellH);
-  for (let c = 1; c < cols; c++) doc.line(MX + c * cw, y + 10, MX + c * cw, y + cellH * 2 - 10);
-  summary.forEach(([k, v], i) => {
-    const cx = MX + (i % cols) * cw + 16;
-    const cy = y + Math.floor(i / cols) * cellH + 2;
-    ink(MUTED);
-    font("bold", 7.5);
-    doc.text(k.toUpperCase(), cx, cy + 17, { charSpace: 0.7 });
-    ink(INK);
-    font("bold", 11.5);
-    doc.text(doc.splitTextToSize(v, cw - 32)[0], cx, cy + 33);
-  });
-  const sumRows = Math.ceil(summary.length / cols);
-  y += sumRows * cellH + 12;
-
-  // ============================================================
-  // Character assessment
-  // ============================================================
-  section("Character assessment", 90);
-  [
-    { title: "Football character", grade: a.footballPiScore, desc: a.footballDescription },
-    { title: "Personal character", grade: a.personalPiScore, desc: a.personalDescription },
-  ].forEach((it, idx) => {
-    const g = parseGrade(it.grade);
-    const text =
-      it.desc && String(it.desc).trim()
-        ? it.desc
-        : g.base
-          ? "No written assessment has been added for this grade."
-          : "This area has not been graded yet.";
-    ensure(78);
-    const top = y;
-    gradeBox(MX, top, 46, g.base, it.grade);
-    const order = ["A", "B", "C", "D", "F"];
-    order.forEach((letter, k) => {
-      const on = g.base === letter;
-      doc.setFillColor(...(on ? GRADE_RGB[letter] : [226, 229, 234]));
-      doc.roundedRect(MX + k * 9.5, top + 54, 8, 3, 1.2, 1.2, "F");
-    });
-    ink(MUTED);
-    font("normal", 7.5);
-    const pi = g.base ? "PI SCORE" : "NOT GRADED";
-    doc.text(pi, MX + 23 - doc.getTextWidth(pi) / 2, top + 69, { charSpace: 0.4 });
-
-    const TXX = MX + 70;
-    const TWW = CW - 70;
-    ink(INK);
-    font("bold", 11);
-    doc.text(`${it.title}${g.base ? "  |  " + clean(g.name) : ""}`, TXX, top + 11);
-    y = top + 20;
-    flow(text, TXX, TWW, { size: 9.5, rgb: BODY });
-    y = Math.max(y, top + 76) + 6;
-    if (idx === 0) {
-      rule(MX, y - 2, PW - MX, HAIR, 0.5);
-      y += 10;
+  box(M, TOP, PHW, PHH);
+  if (logo) {
+    try {
+      doc.addImage(logo, "PNG", M + PHW + 10, TOP + 10, 90, 90);
+    } catch {
+      /* the logo is decorative */
     }
+  }
+
+  const tags = (Array.isArray(b.status) ? b.status : []).filter(Boolean).map((t) => titleCase(String(t).trim()));
+  const value = (v) => show(v, "N/A");
+  const RIGHT_X = M + HALF + GUTTER;
+  card({
+    x: RIGHT_X,
+    w: HALF,
+    labelW: 92,
+    title: "Athlete Profile",
+    rows: [
+      { label: "Name", value: value(b.name) },
+      { label: "Position", value: value(b.position) },
+      { label: "HS", value: value(b.schoolName) },
+      { label: "Hometown", value: value(b.hometown) },
+      { label: "State", value: value(b.state) },
+      { label: "Grad Year", value: value(b.gradYear) },
+      { label: "Ht", value: value(b.height) },
+      { label: "Wt", value: empty(b.weight) ? "N/A" : `${clean(b.weight)} lb` },
+      { label: "Committed College", value: show(b.committedCollege?.name, "None yet") },
+      { label: "Current Status", value: tags.length ? tags.join(", ") : "N/A" },
+    ],
   });
+  y = Math.max(y, page === 1 ? TOP + PHH : y) + GAP;
 
   // ============================================================
-  // Athletic background
+  // Family  |  GPA, coach evaluation, athletic background
   // ============================================================
-  section("Athletic background", 70);
-  [
-    ["Other sports", a.otherSports],
-    ["Activities", a.activities],
-    ["Coach evaluation", a.coachEvaluation],
-    ["Other information", a.otherInfo],
-  ].forEach(([k, v], i, arr) => row(k, show(v), { hair: i < arr.length - 1 }));
+  const siblings = Array.isArray(fam.siblings) ? fam.siblings : [];
+  const siblingText = siblings.length
+    ? siblings
+        .map((s) => `${s?.type ? `${s.type}: ` : ""}${s?.name || "Unknown"}${s?.dob ? ` (DOB: ${formatDate(s.dob)})` : ""}`)
+        .join("\n")
+    : "N/A";
 
-  // ============================================================
-  // Family
-  // ============================================================
-  section("Family", 70);
-  const parent = (nm, occ, contact, dob) =>
-    [
-      show(nm),
-      `Occupation: ${show(occ)}  |  Contact: ${empty(contact) ? "Not provided" : phone(contact)}  |  Date of birth: ${empty(dob) ? "Not provided" : clean(formatDate(dob))}`,
-    ].join("\n");
-  row("Mother", parent(fam.motherName, fam.motherOccupation, fam.motherContact, fam.motherDob));
-  row("Father", parent(fam.fatherName, fam.fatherOccupation, fam.fatherContact, fam.fatherDob));
-  const sibs = Array.isArray(fam.siblings) ? fam.siblings : [];
-  row(
-    "Siblings",
-    sibs.length
-      ? sibs
-          .map((s) => `${show(s?.name)} (${show(s?.type, "Sibling")}${s?.dob ? ", born " + clean(formatDate(s.dob)) : ""})`)
-          .join("\n")
-      : "No siblings listed.",
-  );
-  row("Key influences", show(fam.keyInfluences), { hair: false });
-
-  // ============================================================
-  // Strengths and weaknesses
-  // ============================================================
-  section("Strengths and weaknesses", 70);
-  const bullets = (label, items, rgb, mark) => {
-    ensure(40);
-    ink(INK);
-    font("bold", 10);
-    doc.text(label, MX, y + 10);
-    y += 18;
-    const list = Array.isArray(items) && items.length ? items : ["Nothing has been added yet."];
-    list.forEach((t) => {
-      const ls = wrap(t, CW - 22, 9.5);
-      ensure(lead(9.5));
-      ink(rgb);
-      font("bold", 10);
-      doc.text(mark, MX + 4, y + 9.5);
-      ls.forEach((l) => {
-        ensure(lead(9.5));
-        ink(BODY);
-        font("normal", 9.5);
-        doc.text(l, MX + 22, y + 9.5);
-        y += lead(9.5);
+  columns(
+    () =>
+      card({
+        x: M,
+        w: HALF,
+        labelW: 92,
+        title: "Family Background",
+        rows: [
+          { label: "Mom", value: value(fam.motherName) },
+          { label: "Mom's Occupation", value: value(fam.motherOccupation) },
+          { label: "Mom's contact info", value: empty(fam.motherContact) ? "N/A" : phone(fam.motherContact) },
+          { label: "Dad", value: value(fam.fatherName) },
+          { label: "Dad's Occupation", value: value(fam.fatherOccupation) },
+          { label: "Dad's contact info", value: empty(fam.fatherContact) ? "N/A" : phone(fam.fatherContact) },
+          { label: "Siblings", value: siblingText },
+          { label: "Key Influences", value: value(fam.keyInfluences) },
+        ],
+      }),
+    () => {
+      ensure(26);
+      box(RIGHT_X, y, HALF, 26);
+      font("bold", 11);
+      doc.text("GPA", RIGHT_X + PAD, y + 17);
+      font("bold", 14, NAVY);
+      doc.text(value(b.gpa || a.gpa), RIGHT_X + HALF - PAD, y + 18, { align: "right" });
+      y += 26 + GAP;
+      card({ x: RIGHT_X, w: HALF, title: "Coach Evaluation", rows: [{ value: value(a.coachEvaluation) }] });
+      y += GAP;
+      card({
+        x: RIGHT_X,
+        w: HALF,
+        labelW: 92,
+        title: "Athletic Background",
+        rows: [
+          { label: "Other sports", value: value(a.otherSports) },
+          { label: "Other activities", value: value(a.activities) },
+        ],
       });
-      y += 2;
-    });
+    },
+  );
+  y += GAP;
+
+  // ============================================================
+  // Character, then other relevant information
+  // ============================================================
+  pair(
+    { title: "Football Character", score: a.footballPiScore, rows: [{ value: value(a.footballDescription) }] },
+    { title: "Personal Character", score: a.personalPiScore, rows: [{ value: value(a.personalDescription) }] },
+  );
+  y += GAP;
+  card({ title: "Other Relevant Information", rows: [{ value: value(a.otherInfo) }] });
+
+  // ============================================================
+  // Overview: strengths and weaknesses
+  // ============================================================
+  const bullets = (items, color, none) => {
+    const list = (Array.isArray(items) ? items : []).filter((t) => !empty(t));
+    return list.length
+      ? list.map((t) => ({ value: t, mark: "+", markColor: color }))
+      : [{ value: none, empty: true }];
   };
-  bullets("Strengths", ov.strengths, GOOD, "+");
-  gap(8);
-  bullets("Weaknesses", ov.weaknesses, BAD, "-");
+  const strength = { title: "Strength", labelW: 12, stripe: false, rows: bullets(ov.strengths, GOOD, "No strengths listed.") };
+  const weakness = { title: "Weakness", labelW: 12, stripe: false, rows: bullets(ov.weaknesses, BAD, "No weaknesses listed.") };
+
+  y += GAP;
+  ensure(30 + TITLE_H + LH * 3); // never leave the heading alone at the foot of a page
+  font("bold", 16);
+  doc.text("Overview", PW / 2, y + 14, { align: "center" });
+  y += 24;
+  columns(
+    () => card({ ...strength, x: M, w: HALF }),
+    () => card({ ...weakness, x: RIGHT_X, w: HALF }),
+  );
 
   // ============================================================
   // Watermark and footer on every page
@@ -472,35 +443,32 @@ export const generateAthletePDF = async (athleteDetail, formatDate = (d) => Stri
   const cx = PW / 2;
   const cy = PH / 2 + 10;
   const placeRotated = (text, size, charSpace, offset) => {
-    font("bold", size);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(size);
     const w = doc.getTextWidth(text) + charSpace * (text.length - 1);
     const px = cx + Math.sin(rad) * offset - (Math.cos(rad) * w) / 2;
     const py = cy + Math.cos(rad) * offset + (Math.sin(rad) * w) / 2;
     doc.text(text, px, py, { angle: theta, charSpace });
   };
+  const generated = new Date().toLocaleDateString();
 
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
-
-    // watermark
     doc.saveGraphicsState();
     try {
-      doc.setGState(new doc.GState({ opacity: 0.065 }));
+      doc.setGState(new doc.GState({ opacity: 0.06 }));
     } catch {
-      /* very old viewers: draw very light instead */
+      /* very old viewers: skip transparency */
     }
-    ink(NAVY);
+    doc.setTextColor(...NAVY);
     placeRotated("PROSPECT INTEL", 62, 3, -6);
     placeRotated("CONFIDENTIAL", 24, 9, 46);
     doc.restoreGraphicsState();
 
-    // footer
-    rule(MX, PH - 46, PW - MX, RULE, 0.6);
-    ink(MUTED);
-    font("bold", 8);
-    doc.text("CONFIDENTIAL", MX, PH - 27, { charSpace: 1 });
-    font("normal", 8);
-    doc.text(`Page ${i} of ${pages}`, PW - MX, PH - 27, { align: "right" });
+    font("italic", 8, MUTED);
+    doc.text(`Generated on ${generated}`, M, PH - 12);
+    doc.text(`Page ${i} of ${pages}`, PW / 2, PH - 12, { align: "center" });
+    doc.text("PROSPECT INTEL - CONFIDENTIAL", PW - M, PH - 12, { align: "right" });
   }
 
   const fileBase = clean(b.name || "Athlete").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_") || "Athlete";

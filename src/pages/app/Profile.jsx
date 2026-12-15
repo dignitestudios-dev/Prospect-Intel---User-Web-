@@ -46,6 +46,13 @@ const SECTIONS = [
   { id: "family", label: "Family" },
 ];
 
+// Shown in the viewer's own time zone, e.g. "Dec 10, 2026, 4:37 PM".
+const formatUpdatedAt = (value) => {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+};
+
 /* ------------------------------- small pieces ------------------------------- */
 
 function FactTile({ icon: Icon, label, children }) {
@@ -418,6 +425,7 @@ const Profile = () => {
   }
 
   const saved = Boolean(athleteDetail?.isSaved);
+  const lastUpdated = formatUpdatedAt(athleteDetail?.updatedAt);
   const siblings = Array.isArray(fam.siblings) ? fam.siblings : [];
 
   return (
@@ -428,6 +436,11 @@ const Profile = () => {
         <Button variant="ghost" size="sm" onClick={goBack} className="-ml-2.5">
           <ArrowLeft className="h-4 w-4" /> Back
         </Button>
+        {lastUpdated && (
+          <p className="text-xs text-ink-500">
+            Last updated <time dateTime={athleteDetail.updatedAt} className="font-medium text-ink-700">{lastUpdated}</time>
+          </p>
+        )}
       </div>
 
       {/* identity */}

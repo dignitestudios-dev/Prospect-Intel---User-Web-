@@ -3,7 +3,10 @@ import { cn } from "../../ui/cn";
 // Tags that flag a risk read amber; everything else reads as a positive or neutral note.
 const CONCERNS = ["medical concern", "academic concern", "transfer risk", "off field concern"];
 
-const titleCase = (t) => String(t).replace(/\b\w/g, (c) => c.toUpperCase());
+const titleCase = (t) =>
+  String(t)
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .replace(/\b(nil|fb|iq)\b/gi, (w) => w.toUpperCase());
 
 export const isConcern = (tag = "") => CONCERNS.includes(String(tag).trim().toLowerCase());
 
