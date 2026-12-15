@@ -4,6 +4,7 @@ import {
   DEFAULT_RADIUS,
   POSITIONS,
   RADII,
+  ROUNDS,
   SORT_FIELDS,
   YEAR_MAX,
   YEAR_MIN,
@@ -36,6 +37,8 @@ export default function useDraftMapFilters() {
 
     const positions = POSITIONS.filter((x) => (p.get("pos") || "").split(",").includes(x));
 
+    const rounds = ROUNDS.filter((x) => (p.get("rd") || "").split(",").includes(String(x)));
+
     const lat = toCoord(p.get("lat"), 90);
     const lng = toCoord(p.get("lng"), 180);
     const center = lat !== null && lng !== null ? { lat, lng } : null;
@@ -52,6 +55,7 @@ export default function useDraftMapFilters() {
       yearFrom,
       yearTo,
       positions,
+      rounds,
       mode: p.get("mode") === "cities" ? "cities" : "heatmap",
       center,
       placeLabel: center ? (p.get("place") || "").slice(0, 120) : "",
@@ -89,6 +93,7 @@ export default function useDraftMapFilters() {
   );
 
   const setPositions = useCallback((list) => update({ pos: list.join(",") }), [update]);
+  const setRounds = useCallback((list) => update({ rd: list.join(",") }), [update]);
   const setMode = useCallback((mode) => update({ mode: mode === "heatmap" ? null : mode }), [update]);
   const setRadius = useCallback(
     (r) => update({ r: r === DEFAULT_RADIUS ? null : r }),
@@ -142,6 +147,7 @@ export default function useDraftMapFilters() {
   const activeCount =
     (filters.yearFrom !== YEAR_MIN || filters.yearTo !== YEAR_MAX ? 1 : 0) +
     (filters.positions.length ? 1 : 0) +
+    (filters.rounds.length ? 1 : 0) +
     (filters.center ? 1 : 0);
 
   return {
@@ -149,6 +155,7 @@ export default function useDraftMapFilters() {
     activeCount,
     setYears,
     setPositions,
+    setRounds,
     setMode,
     setRadius,
     setPlace,

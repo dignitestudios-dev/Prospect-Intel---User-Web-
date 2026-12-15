@@ -19,6 +19,9 @@ export const YEAR_MAX = 2026;
 /** The nine position chips the API understands, in display order. */
 export const POSITIONS = ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "DB", "ST"];
 
+/** Draft rounds the map can filter by. */
+export const ROUNDS = [1, 2, 3, 4, 5, 6, 7];
+
 /** The only radii the API accepts (miles). */
 export const RADII = [25, 50, 100, 250];
 export const DEFAULT_RADIUS = 25;

@@ -4,6 +4,7 @@ import {
   MODES,
   POSITIONS,
   RADII,
+  ROUNDS,
   YEARS,
   YEAR_MAX,
   YEAR_MIN,
@@ -89,12 +90,14 @@ function Label({ children, action }) {
 
 /** Controls stacked inside the floating side panel (same pattern as the V2 talent map). */
 export default function FilterBar({ state, showMapStyle = true, collapsed = false, onToggleCollapsed }) {
-  const { filters, activeCount, setYears, setPositions, setMode, setRadius, setPlace, reset } = state;
-  const { yearFrom, yearTo, positions, mode, center, placeLabel, radiusMiles } = filters;
+  const { filters, activeCount, setYears, setPositions, setRounds, setMode, setRadius, setPlace, reset } = state;
+  const { yearFrom, yearTo, positions, rounds, mode, center, placeLabel, radiusMiles } = filters;
 
   const [guideOpen, setGuideOpen] = useState(false);
   const togglePosition = (p) =>
     setPositions(positions.includes(p) ? positions.filter((x) => x !== p) : [...positions, p]);
+
+  const toggleRound = (r) => setRounds(rounds.includes(r) ? rounds.filter((x) => x !== r) : [...rounds, r]);
 
   // Keep the range valid: moving one end past the other drags the other end along.
   const onFrom = (v) => setYears(v, Math.max(v, yearTo));
@@ -230,6 +233,33 @@ export default function FilterBar({ state, showMapStyle = true, collapsed = fals
           ))}
         </div>
         <PositionGuideDialog open={guideOpen} onClose={() => setGuideOpen(false)} />
+      </div>
+
+      <div>
+        <Label
+          action={
+            rounds.length > 0 && (
+              <button type="button" onClick={() => setRounds([])} className="ml-auto text-signal-700 hover:underline">
+                Clear
+              </button>
+            )
+          }
+        >
+          Round
+        </Label>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Draft rounds (none selected means all)">
+          {ROUNDS.map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={rounds.includes(r)}
+              onClick={() => toggleRound(r)}
+              className={chipCls(rounds.includes(r))}
+            >
+              Rd {r}
+            </button>
+          ))}
+        </div>
       </div>
 
       {showMapStyle && (

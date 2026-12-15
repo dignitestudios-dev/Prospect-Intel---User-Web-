@@ -8,10 +8,8 @@ import {
   FileDown,
   GraduationCap,
   Heart,
-  LifeBuoy,
   Mail,
   MapPin,
-  MessageSquarePlus,
   Quote,
   Ruler,
   Users,
@@ -30,7 +28,6 @@ import HometownBackground from "../../components/athletes/HometownBackground";
 import Avatar from "../../ui/Avatar";
 import Button from "../../ui/Button";
 import Dialog from "../../ui/Dialog";
-import GradeStamp from "../../ui/GradeStamp";
 import EmptyState from "../../ui/EmptyState";
 import { TextArea } from "../../ui/Field";
 import { GRADE_SCALE, gradeScore, parseGrade } from "../../ui/grades";
@@ -41,12 +38,11 @@ const show = (v) => (v === undefined || v === null || v === "" ? "Not provided" 
 const REQUEST_IDEAS = ["Updated film", "Latest grades", "Contact information", "Commitment status", "Injury update"];
 
 const SECTIONS = [
-  { id: "hometown", label: "Hometown" },
   { id: "character", label: "Character" },
   { id: "athletic", label: "Athletic" },
   { id: "overview", label: "Strengths & weaknesses" },
+  { id: "hometown", label: "Hometown" },
   { id: "family", label: "Family" },
-  { id: "grading", label: "Grading scale" },
 ];
 
 /* ------------------------------- small pieces ------------------------------- */
@@ -194,13 +190,6 @@ function CharacterColumn({ title, grade, description }) {
             (g.base ? "No written assessment has been added for this grade." : "Nothing has been written for this area yet.")}
         </p>
       </div>
-
-      {g.base && (
-        <p className="mt-4 rounded-lg bg-white/45 px-3.5 py-3 text-xs leading-relaxed text-ink-600 ring-1 ring-inset ring-white/80">
-          <span className="font-semibold text-ink">What {g.base} means: </span>
-          {g.meaning}
-        </p>
-      )}
     </div>
   );
 }
@@ -458,10 +447,16 @@ const Profile = () => {
                 <h1 className="mt-1 break-words text-2xl font-semibold leading-tight text-ink sm:text-[28px]" title={b.name}>
                   {b.name || "Unnamed athlete"}
                 </h1>
-                <p className="mt-1 flex items-center gap-1.5 text-[13px] text-ink-600">
-                  <MapPin className="h-3.5 w-3.5 shrink-0 text-ink-400" aria-hidden="true" />
-                  {[b.schoolName, b.state].filter(Boolean).join(", ") || "School not provided"}
+                <p className="mt-1 flex items-center gap-1.5 text-[15px] font-medium text-ink-700">
+                  <GraduationCap className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
+                  {b.schoolName || "School not provided"}
                 </p>
+                {(b.hometown || b.state) && (
+                  <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-ink-600">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-ink-400" aria-hidden="true" />
+                    {[b.hometown, b.state].filter(Boolean).join(", ")}
+                  </p>
+                )}
                 {Array.isArray(b.status) && b.status.length > 0 && (
                   <div className="mt-3">
                     <StatusTags tags={b.status} max={0} size="md" />
@@ -488,21 +483,6 @@ const Profile = () => {
         </div>
 
         <dl className={cn("grid grid-cols-2 divide-ink-900/10 border-t border-ink-900/10 bg-white/35 sm:grid-cols-3", "lg:grid-cols-6 lg:divide-x")}>
-          <div className="flex min-w-0 items-center gap-3 px-4 py-3.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-signal/10 text-signal-700">
-              {b.committedCollege?.logo ? (
-                <CollegeLogo src={b.committedCollege.logo} className="h-5 w-5" />
-              ) : (
-                <GraduationCap className="h-[18px] w-[18px]" aria-hidden="true" />
-              )}
-            </span>
-            <div className="min-w-0">
-              <dt className="text-xs text-ink-500">Committed College</dt>
-              <dd className="truncate text-sm font-semibold text-ink" title={b.committedCollege?.name || undefined}>
-                {b.committedCollege?.name || "None yet"}
-              </dd>
-            </div>
-          </div>
           <FactTile icon={CalendarDays} label="Class">
             {show(b.gradYear)}
           </FactTile>
@@ -518,6 +498,21 @@ const Profile = () => {
           <FactTile icon={MapPin} label="State">
             {show(b.state)}
           </FactTile>
+          <div className="flex min-w-0 items-center gap-3 px-4 py-3.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-signal/10 text-signal-700">
+              {b.committedCollege?.logo ? (
+                <CollegeLogo src={b.committedCollege.logo} className="h-5 w-5" />
+              ) : (
+                <GraduationCap className="h-[18px] w-[18px]" aria-hidden="true" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <dt className="text-xs text-ink-500">Committed College</dt>
+              <dd className="truncate text-sm font-semibold text-ink" title={b.committedCollege?.name || undefined}>
+                {b.committedCollege?.name || "None yet"}
+              </dd>
+            </div>
+          </div>
         </dl>
       </header>
 
@@ -564,8 +559,6 @@ const Profile = () => {
       <div className={cn("mt-5 grid gap-5", "lg:grid-cols-[minmax(0,1fr)_330px]")}>
         {/* main column */}
         <div className="min-w-0 space-y-5">
-          <HometownBackground hometown={b.hometown} state={b.state} position={b.position} />
-
           <section id="character" className="card scroll-mt-36 overflow-hidden">
             <div className="flex items-center justify-between gap-3 border-b border-ink-900/10 px-5 py-3.5 sm:px-6">
               <h2 className="text-sm font-semibold text-ink">Character assessment</h2>
@@ -577,6 +570,11 @@ const Profile = () => {
                 <CharacterColumn title="Personal character" grade={a.personalPiScore} description={a.personalDescription} />
               </div>
             </div>
+            <div className="border-t border-ink-900/10 px-5 py-4 sm:px-6">
+              <dl>
+                <Fact label="Other relevant information">{show(a.otherInfo)}</Fact>
+              </dl>
+            </div>
           </section>
 
           <Panel id="athletic" title="Athletic background">
@@ -584,7 +582,6 @@ const Profile = () => {
               <Fact label="Other sports">{show(a.otherSports)}</Fact>
               <Fact label="Activities">{show(a.activities)}</Fact>
               <Fact label="Coach evaluation">{show(a.coachEvaluation)}</Fact>
-              <Fact label="Other relevant information">{show(a.otherInfo)}</Fact>
             </dl>
           </Panel>
 
@@ -597,35 +594,7 @@ const Profile = () => {
             </Panel>
           </div>
 
-          <Panel
-            id="grading"
-            title="How character grades work"
-            aside={<span className="text-xs text-ink-500">Strongest to weakest</span>}
-          >
-            <ul className="divide-y divide-ink-900/10">
-              {GRADE_SCALE.map((g) => {
-                const marks = [
-                  parseGrade(a.footballPiScore).base === g.letter && "football",
-                  parseGrade(a.personalPiScore).base === g.letter && "personal",
-                ].filter(Boolean);
-                return (
-                  <li key={g.letter} className="flex items-start gap-4 py-3.5 first:pt-0 last:pb-0">
-                    <GradeStamp grade={g.letter} size="lg" className="mt-0.5 min-w-11" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-baseline gap-x-2">
-                        <h3 className="text-sm font-semibold text-ink">{g.name}</h3>
-                        {marks.length > 0 && (
-                          <span className="text-xs text-ink-500">· this athlete&apos;s {marks.join(" and ")} grade</span>
-                        )}
-                      </div>
-                      <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">{g.meaning}</p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="mt-4 text-xs text-ink-500">Plus (+) and minus (−) refine a grade within its letter.</p>
-          </Panel>
+          <HometownBackground hometown={b.hometown} state={b.state} position={b.position} />
         </div>
 
         {/* side column */}
@@ -663,19 +632,6 @@ const Profile = () => {
               <blockquote className="text-[13px] leading-relaxed text-ink-700">{show(fam.keyInfluences)}</blockquote>
             </figure>
           </Panel>
-
-          <div className="card p-5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-signal/10 text-signal-700">
-              <LifeBuoy className="h-[18px] w-[18px]" aria-hidden="true" />
-            </span>
-            <h3 className="mt-3 text-sm font-semibold text-ink">Missing something?</h3>
-            <p className="mt-1 text-[13px] leading-relaxed text-ink-500">
-              Ask the Prospect Intel team for updated film, grades or contact details on {b.name || "this athlete"}.
-            </p>
-            <Button variant="secondary" onClick={openRequest} className="mt-3.5 w-full justify-center">
-              <MessageSquarePlus className="h-4 w-4" /> Request an update
-            </Button>
-          </div>
         </aside>
       </div>
      </div>

@@ -6,14 +6,14 @@
 //
 // A formal, single-column report: running header, identity block,
 // profile summary, character assessment, athletic background, family,
-// strengths and weaknesses, and the grading scale. Every block of text
+// strengths and weaknesses. Every block of text
 // flows across pages, so very long entries never overflow or get cut.
 // A diagonal confidential watermark sits behind every page.
 // ============================================================
 import { jsPDF } from "jspdf";
 import { prospectLogo } from "../assets/export";
 import axiosinstance from "../axios";
-import { GRADE_SCALE, parseGrade } from "../ui/grades";
+import { parseGrade } from "../ui/grades";
 
 /* ------------------------------ palette ------------------------------ */
 const NAVY = [11, 29, 51];
@@ -392,10 +392,6 @@ export const generateAthletePDF = async (athleteDetail, formatDate = (d) => Stri
     doc.text(`${it.title}${g.base ? "  |  " + clean(g.name) : ""}`, TXX, top + 11);
     y = top + 20;
     flow(text, TXX, TWW, { size: 9.5, rgb: BODY });
-    if (g.base) {
-      gap(2);
-      flow(`What a ${g.base} means: ${g.meaning}`, TXX, TWW, { size: 8.5, style: "italic", rgb: MUTED });
-    }
     y = Math.max(y, top + 76) + 6;
     if (idx === 0) {
       rule(MX, y - 2, PW - MX, HAIR, 0.5);
@@ -466,30 +462,6 @@ export const generateAthletePDF = async (athleteDetail, formatDate = (d) => Stri
   bullets("Strengths", ov.strengths, GOOD, "+");
   gap(8);
   bullets("Weaknesses", ov.weaknesses, BAD, "-");
-
-  // ============================================================
-  // Grading scale
-  // ============================================================
-  section("Character grading scale", 90);
-  GRADE_SCALE.forEach((g, i) => {
-    const ls = wrap(g.meaning, CW - 44, 8.5);
-    const h = Math.max(30, 16 + ls.length * lead(8.5));
-    ensure(h + 6);
-    gradeBox(MX, y, 28, g.letter, g.letter);
-    ink(INK);
-    font("bold", 10);
-    doc.text(clean(g.name), MX + 44, y + 10);
-    ink(MUTED);
-    font("normal", 8.5);
-    ls.forEach((l, j) => doc.text(l, MX + 44, y + 22 + j * lead(8.5)));
-    y += h + 4;
-    if (i < GRADE_SCALE.length - 1) {
-      rule(MX, y, PW - MX, HAIR, 0.5);
-      y += 8;
-    }
-  });
-  gap(6);
-  flow("Plus (+) and minus (-) refine a grade within its letter.", MX, CW, { size: 8, rgb: MUTED });
 
   // ============================================================
   // Watermark and footer on every page

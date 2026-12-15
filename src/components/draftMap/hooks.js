@@ -12,13 +12,14 @@ export const LIST_PAGE_SIZE = 25;
 
 /** The List view: every pick matching the map filters, one sorted page at a time. */
 export function useDraftPlayers({ filters, sortBy, sortDir, page, enabled }) {
-  const { yearFrom, yearTo, positions, center, radiusMiles } = filters;
+  const { yearFrom, yearTo, positions, rounds, center, radiusMiles } = filters;
   return useQuery({
     queryKey: [
       "draftPlayers",
       yearFrom,
       yearTo,
       positions.join(","),
+      rounds.join(","),
       center?.lat,
       center?.lng,
       center ? radiusMiles : null,
@@ -28,7 +29,7 @@ export function useDraftPlayers({ filters, sortBy, sortDir, page, enabled }) {
     ],
     queryFn: ({ signal }) =>
       getDraftPlayers(
-        { yearFrom, yearTo, positions, center, radiusMiles, sortBy, sortDir, page, limit: LIST_PAGE_SIZE },
+        { yearFrom, yearTo, positions, rounds, center, radiusMiles, sortBy, sortDir, page, limit: LIST_PAGE_SIZE },
         signal,
       ),
     enabled,
@@ -44,11 +45,12 @@ export function useDraftPlayers({ filters, sortBy, sortDir, page, enabled }) {
  * so the numbers shown always match what is drawn.
  */
 export function useDraftMap(filters) {
-  const { yearFrom, yearTo, positions, center, radiusMiles } = filters;
+  const { yearFrom, yearTo, positions, rounds, center, radiusMiles } = filters;
   const posKey = positions.join(",");
+  const rdKey = rounds.join(",");
   const query = useQuery({
-    queryKey: ["draftMap", yearFrom, yearTo, posKey, center?.lat, center?.lng, center ? radiusMiles : null],
-    queryFn: ({ signal }) => getDraftMap({ yearFrom, yearTo, positions, center, radiusMiles }, signal),
+    queryKey: ["draftMap", yearFrom, yearTo, posKey, rdKey, center?.lat, center?.lng, center ? radiusMiles : null],
+    queryFn: ({ signal }) => getDraftMap({ yearFrom, yearTo, positions, rounds, center, radiusMiles }, signal),
     placeholderData: keepPreviousData,
     staleTime: FIVE_MIN,
     retry: (count, err) => err?.response?.status >= 500 && count < 1,
@@ -76,11 +78,11 @@ export function useDraftMap(filters) {
 
 /** One page of draft picks for a clicked place, with the same year/position filters as the map. */
 export function useLocationPlayers({ locationKey, filters, page, limit = 25 }) {
-  const { yearFrom, yearTo, positions } = filters;
+  const { yearFrom, yearTo, positions, rounds } = filters;
   return useQuery({
-    queryKey: ["draftMapPlayers", locationKey, yearFrom, yearTo, positions.join(","), page, limit],
+    queryKey: ["draftMapPlayers", locationKey, yearFrom, yearTo, positions.join(","), rounds.join(","), page, limit],
     queryFn: ({ signal }) =>
-      getDraftLocationPlayers({ locationKey, yearFrom, yearTo, positions, page, limit }, signal),
+      getDraftLocationPlayers({ locationKey, yearFrom, yearTo, positions, rounds, page, limit }, signal),
     enabled: Boolean(locationKey),
     // Keep the old rows while paging inside one place, but never show another place's players while loading.
     placeholderData: (prev, prevQuery) => (prevQuery?.queryKey?.[1] === locationKey ? prev : undefined),

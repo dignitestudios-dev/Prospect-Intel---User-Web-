@@ -208,7 +208,7 @@ function Shell({ children, aside, sub }) {
     <section id="hometown" className="card scroll-mt-36 [container-type:inline-size]">
       <div className="flex items-start justify-between gap-3 px-5 pb-1 pt-4">
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold text-ink">Hometown &amp; football background</h2>
+          <h2 className="text-[15px] font-semibold text-ink">Hometown Demographics</h2>
           {sub && <p className="mt-0.5 truncate text-xs text-ink-500">{sub}</p>}
         </div>
         {aside}

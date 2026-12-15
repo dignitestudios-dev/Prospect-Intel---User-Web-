@@ -2,12 +2,13 @@ import axiosinstance from "../../axios";
 
 /**
  * Query params shared by the map and player endpoints.
- * - Positions are sent as one comma list; none selected means "all", so nothing is sent.
+ * - Positions and rounds are sent as one comma list each; none selected means "all", so nothing is sent.
  * - A centre and a radius always travel together; the radius means nothing without a centre.
  */
-const buildParams = ({ yearFrom, yearTo, positions, center, radiusMiles }) => {
+const buildParams = ({ yearFrom, yearTo, positions, rounds, center, radiusMiles }) => {
   const params = { yearFrom, yearTo };
   if (positions?.length) params.positions = positions.join(",");
+  if (rounds?.length) params.rounds = rounds.join(",");
   if (center) {
     params.centerLat = center.lat;
     params.centerLng = center.lng;
@@ -84,10 +85,10 @@ export const exportDraftPlayers = async ({ sortBy, sortDir, ...filters }) => {
 
 /** Paginated draft picks for one place. `locationKey` is opaque: it comes from the API and is only encoded here. */
 export const getDraftLocationPlayers = async ({ locationKey, page = 1, limit = 25, ...filters }, signal) => {
-  const { yearFrom, yearTo, positions } = buildParams({ ...filters, center: null });
+  const { yearFrom, yearTo, positions, rounds } = buildParams({ ...filters, center: null });
   const res = await axiosinstance.get(
     `/nfl-draft/map/locations/${encodeURIComponent(locationKey)}/players`,
-    { params: { yearFrom, yearTo, positions, page, limit }, signal },
+    { params: { yearFrom, yearTo, positions, rounds, page, limit }, signal },
   );
   return res?.data;
 };
