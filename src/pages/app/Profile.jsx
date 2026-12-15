@@ -434,14 +434,14 @@ const Profile = () => {
       <header className="card overflow-hidden">
         <div className="px-5 py-5 sm:px-7">
           <div className="flex flex-col gap-5">
-            <div className="flex min-w-0 gap-4 sm:gap-5">
+            <div className="flex min-w-0 flex-wrap gap-4 sm:flex-nowrap sm:gap-5">
               <Avatar
                 src={b.image}
                 name={b.name}
                 rounded="lg"
                 className="!h-20 !w-20 shrink-0 !rounded-xl text-xl sm:!h-24 sm:!w-24"
               />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1 basis-40">
                 <p className="text-xs font-semibold uppercase tracking-wider text-signal-700">
                   {[b.position, b.gradYear && `Class of ${b.gradYear}`].filter(Boolean).join("  ·  ") || "Athlete"}
                 </p>
@@ -458,13 +458,13 @@ const Profile = () => {
                     {[b.hometown, b.state].filter(Boolean).join(", ")}
                   </p>
                 )}
-                {Array.isArray(b.status) && b.status.length > 0 && (
-                  <div className="mt-3">
-                    <p className="mb-1.5 text-xs font-medium text-ink-500">Current status</p>
-                    <StatusTags tags={b.status} max={0} size="md" />
-                  </div>
-                )}
               </div>
+              {Array.isArray(b.status) && b.status.length > 0 && (
+                <div className="mt-3 w-full sm:ml-auto sm:mt-0 sm:w-auto sm:max-w-[45%] sm:text-right sm:[&>div]:justify-end">
+                  <p className="mb-1.5 text-xs font-medium text-ink-500">Current status</p>
+                  <StatusTags tags={b.status} max={0} size="md" />
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-2 border-t border-ink-900/10 pt-4">
