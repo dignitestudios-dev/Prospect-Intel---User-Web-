@@ -100,6 +100,7 @@ export default function EmailProfileDialog({ open, onClose, athleteDetail, forma
     try {
       const { blob, filename } = await generateAthletePDF(athleteDetail, formatDate, { save: false });
       const form = new FormData();
+      form.append("athleteId", athleteDetail?._id);
       form.append("recipients", JSON.stringify(list));
       form.append("file", blob, filename);
 
