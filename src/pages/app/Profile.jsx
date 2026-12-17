@@ -29,6 +29,7 @@ import HometownBackground from "../../components/athletes/HometownBackground";
 import Avatar from "../../ui/Avatar";
 import Button from "../../ui/Button";
 import Dialog from "../../ui/Dialog";
+import GradeStamp from "../../ui/GradeStamp";
 import EmptyState from "../../ui/EmptyState";
 import { TextArea } from "../../ui/Field";
 import { GRADE_SCALE, gradeScore, parseGrade } from "../../ui/grades";
@@ -44,6 +45,7 @@ const SECTIONS = [
   { id: "overview", label: "Strengths & weaknesses" },
   { id: "hometown", label: "Hometown" },
   { id: "family", label: "Family" },
+  { id: "grading", label: "Grading scale" },
 ];
 
 // Shown in the viewer's own time zone, e.g. "Dec 10, 2026, 4:37 PM".
@@ -613,6 +615,36 @@ const Profile = () => {
           </div>
 
           <HometownBackground hometown={b.hometown} state={b.state} position={b.position} />
+
+          <Panel
+            id="grading"
+            title="How character grades work"
+            aside={<span className="text-xs text-ink-500">Strongest to weakest</span>}
+          >
+            <ul className="divide-y divide-ink-900/10">
+              {GRADE_SCALE.map((g) => {
+                const marks = [
+                  parseGrade(a.footballPiScore).base === g.letter && "football",
+                  parseGrade(a.personalPiScore).base === g.letter && "personal",
+                ].filter(Boolean);
+                return (
+                  <li key={g.letter} className="flex items-start gap-4 py-3.5 first:pt-0 last:pb-0">
+                    <GradeStamp grade={g.letter} size="lg" className="mt-0.5 min-w-11" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline gap-x-2">
+                        <h3 className="text-sm font-semibold text-ink">{g.name}</h3>
+                        {marks.length > 0 && (
+                          <span className="text-xs text-ink-500">· this athlete&apos;s {marks.join(" and ")} grade</span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">{g.meaning}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-4 text-xs text-ink-500">Plus (+) and minus (−) refine a grade within its letter.</p>
+          </Panel>
         </div>
 
         {/* side column */}
